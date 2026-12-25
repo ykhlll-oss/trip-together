@@ -32,20 +32,57 @@ async function readLink(u){let lim=false;const src=SRC(u),j=async a=>{const c=ne
   const own=/on (Threads|Instagram)|^(Threads|Instagram|Facebook)$/.test(d.title||'');return{src,text:[own?'':d.title,d.description].filter(Boolean).join('\n'),title:own?d.description:d.title}}
 
 /* ── 找出文字裡的地點 ── */
-const NOTSPOT=/^(台湾|日本|韩国|泰国|越南|香港|澳门|新加坡)?(美食|小吃|景点|旅游|旅行|自由行|民宿|住宿|饭店|餐厅|咖啡|咖啡厅|咖啡馆|甜点|早餐|早午餐|午餐|晚餐|宵夜|下午茶|火锅|烧肉|拉面|牛肉面|牛肉汤|夜市|老街|车站|机场|公园|博物馆|美术馆|百货|市场|海边|沙滩|温泉|打卡|推荐|必吃|必去|懒人包|攻略|一日游|两天一夜|停车场|便利商店|伴手礼)+$/;
-const PIN=/(?:📍|📌|🏠|🍽️?|☕️?|🏨|店名|店家|店鋪|名稱|地點|景點|民宿|餐廳)\s*[:：]?\s*([^\n#＃,，|｜📍📌⏰🕐☎📞💰]{2,30})/gu;
+const NOTSPOT=/^(台湾|日本|韩国|泰国|越南|香港|澳门|新加坡)?(美食|小吃|景点|旅游|旅行|自由行|民宿|住宿|饭店|餐厅|咖啡|咖啡厅|咖啡馆|甜点|早餐|早午餐|午餐|晚餐|宵夜|下午茶|火锅|烧肉|拉面|牛肉面|牛肉汤|夜市|老街|车站|机场|公园|博物馆|美术馆|百货|市场|海边|沙滩|温泉|打卡|推荐|必吃|必去|懒人包|攻略|一日游|两天一夜|停车场|便利商店|伴手礼|亲子|特色|包栋|海景|老宅|深夜|网美|景观|平价|质感|位置|地址|交通|电话|时间|价格|价位|菜单|环境|服务|口味|恒春半岛|北海岸|东海岸|东北角|花东纵谷|环岛|全台|北部|中部|南部|东部|离岛|市区|私房|秘境|绝美|最美|热门|口袋名单|清单|必逛|必买)+$/;
+/* 店名的記號：行首的圖示、「店名：」；📍 後面也可能是地址或「某某旁邊」 */
+const PIN=/(?:(?:^|\n)\s*(?:🏠|🏡|🍽️?|🍴|☕️?|🏨|🍰|🍜|🍲|🧋|🍺|🛏️?)|📍|📌|(?:店名|店家|店鋪|(?:民宿|飯店|餐廳|咖啡廳|景點|地點)(?:名稱|名字)?|名稱)\s*[:：｜|])\s*[:：]?\s*([^\n#＃,，|｜📍📌⏰🕐☎📞💰📮]{2,30})/gu;
+const QUOTED=/[「『《【〈]([^「」『』《》【】〈〉\n]{2,18})[」』》】〉]/g,LATIN=/[A-Z][\w'’&.]*(?:[ ](?:[A-Z&][\w'’&.]*|of|the|de|la|by))+(?:\s*[\u4e00-\u9fff]{1,6}店)?|[A-Za-z][\w'’&.]{2,}\s*[\u4e00-\u9fff]{1,6}店/g;
+/* 清單的每一行：1. ① 1️⃣ ✔️ ・ */
+const BULLET=/^\s*(?:\d{1,2}\s*[.、)）]|\d\uFE0F?\u20E3|[①-⑳❶-❿]|[✔✅☑✓🔸🔹🔺▪•‧・➤👉▶⭐✨🌟💡]\uFE0F?)\s*(?=\S)/u;
+const SHOPEND=/(?:会馆|民宿|饭店|酒店|旅店|旅馆|行馆|山庄|咖啡|咖啡[厅馆店]|餐厅|食堂|小吃店?|小馆|面店|面馆|冰店|冰室|豆花|火锅|烧肉|牛排|酒吧|茶[屋馆坊]|甜点店?|烘焙|面包店?|寿司|拉面|居酒屋|热炒|锅物|蛋糕店?|早午餐|牧场|农场|园区|步道|瀑布|老街|夜市|仓库|旗舰店|[本总分]店|食府|商行|cafe|coffee|bistro|bakery|bar)$/i;
+/* 貼文寫的地址和收錄的是不是同一條路：不是的話，多半是同名的另一家，用貼文的 */
+const sameRoad=(a,b)=>{const r=s=>simp(s||'').match(/[\u4e00-\u9fff]{2,4}?(?:大道|[路街])/g)?.at(-1)?.slice(-3)||'';return!r(a)||!r(b)||r(a)===r(b)};
+/* 標題、心得、價錢，不是店名 */
+const JUNK=/必[吃去逛喝住買买玩]|推[薦荐]|懶人|懒人|攻略|私藏|[隱隐]藏|精[選选]|整理|特輯|特辑|合集|\d+\s*[間间家個个大]|\d{3,}|一晚|每人|低消|新[開开]|人[氣气]|排[隊队]|超|很|真的|最|好[吃喝玩]|打卡|[網网]美|美食|收藏|分享|停[車车]/;
+/* 沒收錄的店，看名字和貼文猜是吃的、住的還是玩的 */
+const guessKind=(n,text)=>{const z=simp(n),t=simp(text);return INNISH.test(z)?'h':kindOf(z)||(/民宿|住宿|一晚|一泊|入住|订房/.test(t)?'h':/咖啡|甜点|蛋糕|饮料|手摇/.test(t)?'c':/吃|餐|美食|小吃|料理|火锅|锅物|拉面|米其林|排队|菜单|口味|[烤烧牛羊猪鸡鸭鹅]肉|咖哩|生鱼片|海鲜|小笼|面店|热炒/.test(t)?'f':'a')};
+/* 貼文裡的地址：不當店名，配給前面那家 */
+const POSTAD=/(?:[\u4e00-\u9fff]{2,3}[市縣]\s*)?(?:[\u4e00-\u9fff]{1,3}[區鄉鎮市]\s*)?(?:[\u4e00-\u9fff]{1,4}[里村]\s*)?[\u4e00-\u9fff\d]{1,7}(?:大道|[路街道巷村])?(?:[一二三四五六七八九十\d]{1,2}段)?\s*(?:\d+\s*巷)?\s*(?:\d+\s*弄)?\s*\d+(?:[-之]\d+)*\s*號(?:之\d+)?(?:\s*(?:地下)?B?[\d一二三四五六七八九十]+\s*樓)?/g;
+/* 全台景點名單：貼文提到的景點多半在哪個縣市 */
+async function cityBySpotName(text){const Z=pkey(text),V={};for(const p of await load('spots').catch(()=>[])){const z=zOf(p).find(z=>z.length>3&&Z.includes(z));if(z){const id=cityByAd(p.ad);if(id)V[id]=(V[id]||0)+z.length}}return Object.entries(V).sort((a,b)=>b[1]-a[1])[0]?.[0]||''}
 function cityByPick(s){const z=pkey(s);let b=null;for(const c of IDX.cities)for(const p of c.pick)for(const n of[p[0],p[1]]){const k=pkey(n);if(k.length>2&&z.includes(k)&&(!b||k.length>b.l))b={l:k.length,id:c.id}}return b?.id||''}
-async function spotsIn(text,c){if(!c)return[];const A=await loadPlaces(c),Z=pkey(text),hit=[],cz=c.zh.split(/[・（）]/).map(z=>pkey(z).replace(/[市县]$/,''));
-  const bad=z=>z.length<3||NOTSPOT.test(z)||cz.some(n=>z===n||NOTSPOT.test(z.replace(n,'')))||GENERIC.test(z)||/^(.{2,3}[市县])?.{1,3}[区乡镇]$/.test(z)||/^.{2,3}(?<!夜)[市县]$/.test(z);
-  const strip=s=>{s=s.replace(/\d{1,2}[:：]\d{2}(\s*[-~–]\s*\d{1,2}[:：]\d{2})?/g,' ').replace(/^[^\p{L}]+|[^\p{L}\p{N})）]+$/gu,'').trim();for(const z of c.zh.split(/[・（）]/)){const k=z.replace(/[市縣]$/,'');if(s.startsWith(k)&&s.length>k.length+1)s=s.slice(s.startsWith(z)?z.length:k.length).trim()}return s};
+async function spotsIn(text,c){const A=c?await loadPlaces(c):[],hit=[],cz=c?c.zh.split(/[・（）]/).map(z=>pkey(z).replace(/[市县]$/,'')):[],raw=text,ads=[...text.matchAll(POSTAD)].map(m=>({s:tidyAd(m[0]),i:m.index}));
+  text=text.replace(POSTAD,m=>'\n'+' '.repeat(Math.max(0,m.length-1)));if((text.match(/[\s：:，,；;。]\d{1,2}[.、)）]\s*[^\d\s.]/g)||[]).length>1)text=text.replace(/[\s：:，,；;。](?=\d{1,2}[.、)）]\s*[^\d\s.])/g,'\n');text=text.split('\n').map(l=>/^\s*(?:⏰|🕐|🕙|⏱|☎|📞|📱|💰|💵|🚗|🅿)|營業時間|公休|電話\s*[:：]|低消/u.test(l)?' '.repeat(l.length):l).join('\n');const Z=pkey(text);
+  const bad=z=>z.length<3||NOTSPOT.test(z)||cz.some(n=>z===n||NOTSPOT.test(z.replace(n,''))||z.startsWith(n)&&(/^[市县]?.{1,3}[区乡镇]$/.test(z.slice(n.length))||isArea(z.slice(n.length).replace(/^[市县]/,''))))||GENERIC.test(z)||/^(.{2,3}[市县])?.{1,3}[区乡镇]$/.test(z)||/^.{2,3}(?<!夜)[市县]$/.test(z);
+  const strip=s=>{s=s.replace(BULLET,'').replace(/\d{1,2}[:：]\d{2}(\s*[-~–]\s*\d{1,2}[:：]\d{2})?/g,' ').replace(/[！!？?。].*$/,'').replace(/^([^\p{L}\p{N}]*[\p{L}\p{N}][^\n]*?)\s*\p{Extended_Pictographic}.*$/u,'$1').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})）]+$/gu,'').trim();for(const z of c?c.zh.split(/[・（）]/):[]){const k=z.replace(/[市縣]$/,'');if(s.startsWith(k)&&s.length>k.length+1)s=s.slice(s.startsWith(z)?z.length:k.length).trim()}return s};
   for(const p of A){const z=p.z.find(z=>z.length>=(p.star||p.x?3:4)&&!bad(z)&&Z.includes(z));if(z)hit.push({p,z,i:Z.indexOf(z)})}
+  // 離市區遠的景點（七美、阿里山）不在上面的範圍，用全台名單再找一次
+  if(c)for(const p of await load(c.cc==='TW'?'spots':'asia').catch(()=>[])){if(p.t==='town'||(c.cc==='TW'?!p.ad.startsWith(c.zh.slice(0,2)):dist(c.lat,c.lon,p.lat,p.lon)>80))continue;const z=zOf(p).find(z=>z.length>3&&!bad(z)&&Z.includes(z));if(z&&!hit.some(h=>h.z===z))hit.push({p:{...p,d:dist(c.lat,c.lon,p.lat,p.lon),x:p.x??1},z,i:Z.indexOf(z)})}
   // 同一段文字只留最長、最可靠的一個
-  hit.sort((a,b)=>b.z.length-a.z.length||rank(b.p,c.r)-rank(a.p,c.r));const out=[];for(const h of hit)if(!out.some(o=>h.i<o.i+o.z.length&&o.i<h.i+h.z.length||o.z.includes(h.z)))out.push(h);
-  // 有標「📍」「店名」的，以及很短的一行（截圖辨識常見），用允許差一個字的方式再找
-  const lines=[...text.matchAll(PIN)].map(m=>({s:strip(m[1]),pin:1})).concat(text.split('\n').map(s=>({s:strip(s)})).filter(l=>l.s.length>2&&l.s.length<16)).slice(0,40);
-  for(const{s,pin}of lines){const addr=isAddr(s)||/[路街道巷]\S*\d+\s*號/.test(s),k=pkey(s);if(addr||bad(k)||out.some(o=>k.includes(o.z)||o.z.includes(k)))continue;const p=await findPlace([s],c,A);const i=Math.max(0,Z.indexOf(k));
-    if(p&&(pin||p.star||p.x)){if(!out.some(o=>o.p.n===p.n))out.push({p,z:p.z[0],i})}else if(pin)out.push({name:s,z:k,i})}
-  return out.sort((a,b)=>a.i-b.i).slice(0,15)}
+  hit.sort((a,b)=>b.z.length-a.z.length||(rank(b.p,c.r)||0)-(rank(a.p,c.r)||0));const out=[];for(const h of hit)if(!out.some(o=>h.i<o.i+o.z.length&&o.i<h.i+h.z.length||o.z.includes(h.z)))out.push(h);
+  // 有記號的、清單裡的、寫在「」裡的，就算沒收錄也留著；短短一行的（截圖常見）要對得到才算
+  const L=text.split('\n'),B=L.filter(l=>BULLET.test(l)),C=[],put=(s0,pin,near)=>{const s=strip(s0),o=s0.trim().replace(BULLET,'');if(s)C.push({s,pin,near,full:o.length>s.length&&o.length<16&&o.endsWith(s)?o:s})};
+  for(const m of text.matchAll(PIN))put(m[1].replace(/\s+\d+\s*[樓F]$/i,''),/旁邊|附近|對面|隔壁|門口|巷口|步行/.test(m[1])?0:2);
+  for(const m of text.matchAll(QUOTED))put(m[1],2);
+  if(B.length>1)for(const l of B){const n=l.replace(BULLET,'').split(/[：:｜|（(，,、\-–—~]/)[0];if(n.length<15&&!/先|記得|不要|建議|可以|需要|元|分鐘|小時/.test(n))put(n,2)}
+  // 「香港｜尖沙咀｜蘭芳園」：前面是地區，最後才是店名
+  for(const l of L){const Q=l.split(/\s*[｜|]\s*/).map(strip);if(Q.length>1&&Q.at(-1).length<15&&!/[的裡裏]/.test(Q.at(-1))&&Q.slice(0,-1).every(x=>{const k=pkey(x);return!k||isArea(k)||NOTSPOT.test(k)||cz.some(n=>k.startsWith(n)&&k.length<n.length+4)}))put(Q.at(-1),2)}
+  if(L.filter(l=>/^\s*\d{1,2}[:：]\d\d/.test(l)).length>1){try{for(const x of parsePlan(text,{day:0,today:ds(new Date()),cities:CITYZ()}).items)if(!x.tbd&&x.n&&!/[th]/.test(x.k||'')&&(!x.act||x.V?.[0]!==x.n))put(x.n,2)}catch{}}
+  for(const l of L){const W=l.trim().split(/\s+/).map(strip).filter(x=>x.length>1);if(W.length>2&&W.every(x=>x.length<9&&/^[\u4e00-\u9fff]+$/.test(x)))for(const x of W)put(x,SHOPEND.test(simp(x))&&simp(x).replace(SHOPEND,'')?2:1,W.map(pkey))}
+  for(const l of L.flatMap(l=>l.split(/[！!？?。｜|】]/))){const P=l.replace(/^[^：:]{1,8}[：:](?!\d)/,'').split(/\s*(?:➡️?|→|➔|➕|＋|\+|、|／|>)\s*/u).map(x=>strip(x)).filter(x=>x.length>1&&x.length<15);if(P.length>1)for(const x of P)put(x,SHOPEND.test(simp(x))&&simp(x).replace(SHOPEND,'')&&!/的/.test(x)?2:1,P.map(pkey))}
+  for(const m of raw.matchAll(/(?:這[家間]|叫做?|名叫|店名是|旁邊的|附近的)\s*([^\n，,。！!？?、]{2,20})/g))if(SHOPEND.test(simp(strip(m[1])))&&simp(strip(m[1])).replace(SHOPEND,''))put(m[1],2);
+  for(const l of L){const x=strip(l);if(x.length>2&&x.length<16)put(x,SHOPEND.test(simp(x))&&simp(x).replace(SHOPEND,'')&&!/的/.test(x)?2:0)}
+  const seen=new Set(),maybe=[];for(const{s,pin,near,full}of C.slice(0,60)){const k=pkey(s),isAd=isAddr(s)||/[路街道巷]\S*\d+\s*號/.test(s);if(isAd||bad(k)&&!(pin===2&&k.length===2&&!NOTSPOT.test(k)&&!cz.includes(k))||seen.has(k)||s.length>24||JUNK.test(s)||pin===2&&/^.[区乡镇市]$/.test(k)||out.some(o=>k.includes(o.z)||o.z.includes(k)))continue;seen.add(k);
+    const p=c&&k.length>2?await findPlace([s],c,A):null,i=Math.max(0,Z.indexOf(k));if(p&&(pin||p.star||p.x)){if(!out.some(o=>o.p?.n===p.n))out.push({p,z:p.z?.[0]||k,i})}else if(pin===2||pin&&near.some(n=>out.some(o=>o.z===n||n.includes(o.z)||o.z.includes(n))))out.push({name:full,z:k,i})}
+  // 英文店名：Jay Fai 對到 Raan Jay Fai
+  for(const m of text.matchAll(LATIN)){const k=pkey(m[0]);if(k.length<5||out.some(o=>o.z.includes(k)||k.includes(o.z)))continue;const p=A.filter(p=>p.z.some(z=>z.includes(k)||z.length>5&&k.includes(z))).sort((a,b)=>rank(b,c.r)-rank(a,c.r))[0];if(p)out.push({p,z:k,i:Z.indexOf(k)});else if(!/^(?:instagram|threads|youtube|facebook|follow|must|open|google)/i.test(m[0])&&out.length<8)out.push({name:m[0].trim(),z:k,i:Z.indexOf(k)})}
+  if(!out.length)for(const m of text.matchAll(/[A-Z][A-Za-z'’&]{3,}/g))if(!/^(?:instagram|threads|youtube|facebook|google|line)$/i.test(m[0])&&!out.some(o=>o.name===m[0]))out.push({name:m[0],z:pkey(m[0]),i:Z.indexOf(pkey(m[0]))});
+  // 都沒有：從「今天來吃鼎泰豐信義店」這種句子裡找
+  if(!out.length)for(const l of text.split(/[\n，,。！!；;]/).slice(0,8)){if(/[？?嗎吗]/.test(l))continue;const m=l.trim().match(/^(?:今天|昨天|前天|上次|這次|剛剛|剛|終於|週末|第一次|又|再次|特地|專程|跑|我們?|大家|一起)*(?:(?:來到|來|去到|去|跑到|回到|到|在|吃|喝|住|逛|訪)了?)+(\S{2,16})$/),e=digest(m?pr(m[1]):tidyTalk(l.trim(),{}),true).E[0];if(e?.n&&(e.sure||m)&&!e.act&&!e.tbd&&e.n.length<16&&!JUNK.test(e.n)&&!bad(pkey(e.n))&&!DISH.test(simp(e.n)))out.push({name:e.n,z:pkey(e.n),i:0})}
+  // 「面對渡月橋」「信義威秀旁邊」是在講位置，有別的店就不收
+  const only=out.filter(o=>!new RegExp('(?:面對|對面是|樓下(?:就)?是|走路到)\\s*'+(o.p?.n||o.name).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).test(raw));if(only.length)out.splice(0,99,...only);out.sort((a,b)=>a.i-b.i);
+  // 地址配給寫在它前面的那一家；只有一家的話，寫在前面後面都算
+  for(const a of ads){const z=pkey(text.slice(0,a.i)).length,own=out.length===1?out[0]:out.filter(o=>o.i<z).at(-1);if(own&&!own.ad)own.ad=a.s}
+  return out.slice(0,15)}
 
 /* 地圖連結或店家頁的截圖：店名、地址、城市都有，直接帶入 */
 const CARD=/^(餐廳|住宿|地點)：(.{2,40}?)(?:（([^（）]*[路街道巷村里段][^（）]*號[^（）]*)）)?$/gm;
@@ -59,10 +96,11 @@ async function findSpots(say){await lib('parse.js');const tw=await toTrad(saveTe
   if(G&&!u&&left.length<3)return confirmSpots(S1,{url:M[0]||'',src:M.length?SRC(M[0]):'',title:'',city:'',note:S1.length===1?left.join('，').slice(0,200):'',why:G.why,map:1});
   let L={src:'',text:''};if(u){say(`正在讀 ${SRC(u)} 連結…`);L=await readLink(u)}
   const mine=only.replace(u,'').trim(),txt=await toTrad([mine,L.text].filter(Boolean).join('\n'));if(!$('#sx'))return;
-  say('正在找裡面的地點…');const T0=hub?null:T(),cid=topCity(cityVotes(txt.split(/[\n，,、。！!？?|｜・]/).map(s=>s.trim()).filter(s=>s.length>1&&s.length<16),txt))||cityByPick(txt)||S1.find(x=>x.cid)?.cid||'',c=cid?city(cid):null;
-  let S=(await spotsIn(txt,c)).map(h=>h.p?{n:h.p.n,p:h.p}:{n:h.name});
+  say('正在找裡面的地點…');const T0=hub?null:T(),cid=topCity(cityVotes(txt.split(/[\n，,、。！!？?|｜・]/).map(s=>s.trim()).filter(s=>s.length>1&&s.length<16),txt))||cityByPick(txt)||S1.find(x=>x.cid)?.cid||[...txt.matchAll(POSTAD)].map(m=>cityByAd(tidyAd(m[0]))).find(Boolean)||await cityBySpotName(txt),c=cid?city(cid):null;
+  // 沒收錄的店，貼文有寫地址就用地址定位
+  let S=[];for(const h of await spotsIn(txt,c)){if(h.p&&(!h.ad||sameRoad(h.p.ad,h.ad))){S.push({n:h.p.n,p:h.p});continue}h.name||=h.p.n;const k=h.p?.k||guessKind(h.name,txt);if(!h.ad){S.push({n:h.name,k});continue}const q=await linkPlace({full:h.name,ad:h.ad},c);S.push({n:h.name,k:q.p.sure?q.p.k:k,p:{...q.p,n:h.name},link:{...q.p,n:h.name},cid:q.c?.id||cid})}
   // 沒有對到收錄的地點，但自己打的很短，就當作店名
-  const typed=mine.split('\n').map(s=>s.trim()).filter(Boolean);if(!S.length&&!S1.length&&typed.length===1&&typed[0].length<=20){let n=typed[0];if(c)for(const z of c.zh.split(/[・（）]/)){const k=z.replace(/[市縣]$/,'');if(n.startsWith(k)&&n.length>k.length+1)n=n.slice(n.startsWith(z)?z.length:k.length).trim()}S=[{n}]}
+  const typed=mine.split('\n').map(s=>s.trim()).filter(Boolean);if(!S.length&&!S1.length&&typed.length===1&&typed[0].length<=20&&!/[，,。！!？?嗎吗]/.test(typed[0])&&!(JUNK.test(typed[0])&&typed[0].length>7)){let n=typed[0];if(c)for(const z of c.zh.split(/[・（）]/)){const k=z.replace(/[市縣]$/,'');if(n.startsWith(k)&&n.length>k.length+1)n=n.slice(n.startsWith(z)?z.length:k.length).trim()}S=[{n}]}
   if(!$('#sx'))return;S=[...S1,...S.filter(x=>!S1.some(y=>y.n===x.n)).map(x=>({...x,...(S1.length?{cid}:{})}))];confirmSpots(S,{url:u,src:L.src,title:(L.title||'').split('\n')[0].slice(0,60),city:cid||T0&&cityOf(T0,day).id||'',sure:!!cid,ig:L.src==='IG'&&!mine,why:mine?'':L.lim?'今天免費讀連結的次數用完了。':u&&!L.text&&L.src!=='IG'?`這個 ${L.src} 連結讀不到內容。`:''})}
 
 /* ── 確認 ── */

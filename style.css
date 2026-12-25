@@ -37,7 +37,7 @@ svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .sec{margin-top:24px}
 .sec>h2{margin-bottom:10px}
 .next{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line)}
-.next .num{font-size:22px;width:66px;flex:none}
+.next strong{font-size:19px;line-height:1.35;display:block}.next.slim2{padding:9px 0}.next.slim2 .num{font-size:18px;width:54px;flex:none}
 .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .quick button{min-height:76px;border-radius:14px;background:var(--soft);display:grid;place-items:center;align-content:center;gap:5px;font-size:14px;font-weight:600}
 /* 頁首 */
@@ -51,16 +51,21 @@ svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .chips button[aria-pressed=true]{background:var(--sea);color:var(--seaink)}
 /* 時間軸 */
 .tl{list-style:none;margin:0;padding:6px 0 0}
-.stop{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px}
-.stop .tm{text-align:right;padding-top:13px;font-size:16px;line-height:1.3}
-.stop .tm small{display:block;font:14px/1.3 system-ui;color:var(--mute)}
-.stop .bd{border:0;border-left:3px solid var(--sea);padding:11px 0 14px 16px;text-align:left;width:100%;position:relative}
-.stop .bd::before{content:"";position:absolute;left:-8.5px;top:17px;width:10px;height:10px;border-radius:50%;background:var(--bg);border:3px solid var(--sea)}
-.stop .bd strong{font-size:18px;line-height:1.35;display:block}
+.tl{position:relative}.tl::before{content:"";position:absolute;left:18px;top:26px;bottom:30px;width:3px;border-radius:2px;background:var(--line)}
+.stop{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:6px 0 10px}
+.ico{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--soft);color:var(--sea);box-shadow:0 0 0 4px var(--bg)}
+.ico.eat{background:var(--sun);color:var(--sunink)}
+.stop .bd{padding:0;text-align:left;width:100%;display:block}
+.tm{display:flex;align-items:center;gap:6px;min-height:26px;font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tm b{font-size:18px;color:var(--ink)}
+.meal{background:var(--sun);color:var(--sunink);border-radius:8px;padding:1px 9px;font-size:14px;font-weight:700;margin-left:4px}
+.stop .bd strong{font-size:19px;line-height:1.35;display:block;overflow-wrap:anywhere}
+.stop .bd>.tag{margin-top:4px}.stop .bd>div{margin-top:3px}
+.adr{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hotx{color:var(--hot);font-weight:600;display:block}
 .tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:8px;background:var(--soft);color:var(--mute);margin-right:4px}
 .tag.ok{background:var(--sea);color:var(--seaink)}.tag.warn{background:none;color:var(--hot);padding-left:0;font-weight:600}
-.move{margin-left:70px;border-left:3px dotted var(--line);padding:4px 0 4px 16px;font-size:14px;color:var(--mute)}
-.gap{margin:4px 0 8px 70px;background:var(--gap);border-radius:14px;padding:12px 14px}
+.move{margin-left:52px;padding:0 0 8px;font-size:14px;color:var(--mute)}
+.gap{margin:4px 0 12px 52px;background:var(--gap);border-radius:14px;padding:12px 14px}
 .gap ul{list-style:none;margin:8px 0;padding:0}
 .gap li button{width:100%;min-height:44px;text-align:left;display:flex;gap:8px;align-items:center;padding:4px 0}
 .gap li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -126,8 +131,6 @@ details>div{padding:2px 0 18px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .gap li{display:flex;align-items:center;gap:4px}.gap li button{flex:1}.gm{flex:none;width:44px;height:44px;display:grid;place-items:center}
 .nm{color:var(--ink);text-decoration-color:var(--sea);text-underline-offset:4px;text-decoration-thickness:2px}
-.glink{grid-column:2;justify-self:start;margin:-6px 0 12px 19px;padding:6px 13px;font-size:15px}
-.stop .bd{padding-bottom:12px}
 .pl h3+p{margin-top:5px}dialog ol{padding-left:1.4em;margin:6px 0}
 
 /* 主頁與返回 */
@@ -173,3 +176,5 @@ dialog h2:focus{outline:none}
 #sc[hidden]{display:block;visibility:hidden}.rv [hidden]{display:none}#sx{line-height:1.7;resize:none}
 .rest{margin-top:12px;background:none;border:1.5px dashed var(--line);border-radius:14px;padding:4px 14px}.rest summary{min-height:44px;font-size:15px}.rest ul{margin:6px 0 10px;padding-left:20px}
 select.need{border-color:var(--hot)}
+.ri .ico{width:34px;height:34px;box-shadow:none;background:var(--card)}.ri .ico.eat{background:var(--sun)}.ri svg.i{width:19px;height:19px}
+.kp:not(.btn){text-align:left;min-height:48px}.kp strong,.kp:not(.btn) .sm{display:block}

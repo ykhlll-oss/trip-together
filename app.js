@@ -26,7 +26,7 @@ const savedIn=c=>saved.filter(x=>x.city===c.id||x.lat!=null&&dist(c.lat,c.lon,x.
 const isSaved=p=>saved.find(x=>x.n===p.n&&(x.lat==null||p.lat==null||dist(x.lat,x.lon,p.lat,p.lon)<.5));
 /* 把收藏併進附近的清單：收錄過的標記起來，沒收錄的補進去 */
 const withSaved=(A,at,r)=>{const S=savedNear(at,r),out=A.map(p=>{const i=S.findIndex(x=>x.n===p.n&&dist(x.lat,x.lon,p.lat,p.lon)<.5);if(i<0)return p;const x=S.splice(i,1)[0];return{...p,k:x.k,sv:1,sc:p.sc+300,url:x.url}});return[...out,...S]};
-const near={k:'a',r:3,q:'',sort:'best',at:null,n:30,slot:null,map:false};
+const near={k:'a',r:3,whole:true,area:null,q:'',sort:'best',at:null,n:30,slot:null,map:false};
 let rates=LS.get('rates',null);
 // 內建匯率（1 單位外幣＝多少台幣），有網路時改抓最新
 const BASE={date:'2026-12-24',r:{TWD:1,USD:32.985,JPY:.20376,KRW:.02474,THB:.973,VND:.0012691,SGD:25.4063,MYR:7.9386,IDR:.0017978,PHP:.51604,HKD:4.2081,MOP:4.0856,KHR:.0081066,LAK:.0014671}};
@@ -74,7 +74,9 @@ let ft;function save(t=T(),top){if(!t)return;if(top!==false)t.u=Date.now();if(!L
 function put(list,o){const t=T();o.u=Date.now();if(!o.id){o.id=sid(t[list]);t[list].push(o)}else{const i=t[list].findIndex(x=>x.id===o.id);i<0?t[list].push(o):t[list][i]=o}save()}
 const kill=(list,id)=>{const o=T()[list].find(x=>x.id===id);const old={...o};put(list,{id,del:1});return old};
 /* ── 地點資料 ── */
-const ready=new Set(),load=f=>shard[f]||(shard[f]=fetch('data/'+f+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{ready.add(f);return a.map(x=>({n:x[0],alt:x[1],k:x[2],t:x[3],lat:x[4],lon:x[5],ad:x[6],ph:x[7],web:x[8],sc:x[9],x:x[10]}))}).catch(e=>{delete shard[f];throw e}));
+/* 台灣景點 spots 是觀光署的，twmore 是另外補的知名景點，一起用 */
+const fetchJ=f=>fetch('data/'+f+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}),grab=f=>f==='spots'?Promise.all([fetchJ(f),fetchJ('twmore').catch(()=>[])]).then(a=>a.flat()):fetchJ(f);
+const ready=new Set(),load=f=>shard[f]||(shard[f]=grab(f).then(a=>{ready.add(f);return a.map(x=>({n:x[0],alt:x[1],k:x[2],t:x[3],lat:x[4],lon:x[5],ad:x[6],ph:x[7],web:x[8],sc:x[9],x:x[10]}))}).catch(e=>{delete shard[f];throw e}));
 let PICKS=null;
 function picks(){return PICKS||(PICKS=IDX.cities.flatMap(c=>c.pick.map(p=>({n:p[0],alt:p[1],k:p[2],t:p[3],lat:p[4],lon:p[5],ad:p[6]||'',ph:p[7]||'',web:p[8]||'',sc:220,star:1,city:c.id}))))}
 /* ── 照片 ── 常去的景點用 p/ 裡的照片（拍攝者、授權在 data/photo.json），台灣其他景點用觀光署的 */
@@ -95,19 +97,30 @@ const photoBox=(p,stop)=>{const o=photoOf(p),i=p.x?.i||'',u=pic(o,1)||(WEB&&!sto
 addEventListener('error',e=>{const g=e.target;if(g?.tagName!=='IMG')return;const b=g.closest('.pb,.ph,.cov');b?.parentNode.classList.remove('wp');(b||g.closest('.th,.pic')&&g)?.remove()},true);
 const xHtml=x=>x?`<p class="xd desc" style="margin-top:12px">${esc(x.d)}</p>${x.t?`<p style="margin-top:10px"><b>開放時間</b>　${esc(x.t)}</p>`:''}${x.f?`<p style="margin-top:6px"><b>票價</b>　${esc(x.f)}</p>`:''}<p class="mute sm" style="margin-top:6px">觀光署資料${x.u?'，'+esc(x.u.replace('-',' 年 '))+' 月更新':''}</p>`:'';
 /* 地點資料切成很多塊，這裡算出某個位置附近要用到哪幾塊 */
+/* 每個城市的中心用大家熟悉的地點（沖繩是國際通），不是範圍的正中央，那裡常常只有住宅 */
+const mid=c=>c.m?{...c,lat:c.m[0],lon:c.m[1],mid:c.m[2]}:c;
+/* 每個城市的知名景點和區域：top-*.json，照知名度排。t 是 town 的是區域（新宿、恆春） */
+const topOf=c=>load('top-'+c.id).then(L=>{for(const p of L){p.city=c.id;p.top=1}return L},()=>[]);
+const sights=c=>topOf(c).then(L=>L.filter(p=>p.t!=='town'));
 const shardsAt=(lat,lon,r)=>{const d=r/111,e=d/Math.cos(lat*Math.PI/180);return[...IDX.tw.filter(b=>b[1]<=lat+d&&b[3]>=lat-d&&b[2]<=lon+e&&b[4]>=lon-e).map(b=>b[0]),...IDX.cities.filter(c=>c.cc!=='TW'&&dist(lat,lon,c.lat,c.lon)<c.r+r).map(c=>c.id)]};
 /* 先把這趟會用到的地點資料存到手機，到了當地沒有網路也查得到附近 */
 const stocked=new Set();let stockT;
 async function stock(t){if(!WEB||!navigator.onLine||navigator.connection?.saveData||isDemo(t)||ds(dayDate(t,t.days-1))<ds(new Date()))return;
-  const at=[...live(t.items).filter(x=>x.lat!=null),...Array.from({length:t.days},(_,d)=>cityOf(t,d))];
-  for(const f of[...new Set(at.flatMap(p=>shardsAt(p.lat,p.lon,1.5)))].filter(f=>!ready.has(f)&&!stocked.has(f)).slice(0,14)){if(document.hidden||T()!==t)return;stocked.add(f);try{const r=await fetch('data/'+f+'.json',{priority:'low'});if(!r.ok)throw 0;await r.arrayBuffer()}catch{stocked.delete(f);return}}}
+  const cs=Array.from({length:t.days},(_,d)=>cityOf(t,d)),at=[...live(t.items).filter(x=>x.lat!=null),...cs.map(mid)];
+  for(const f of[...new Set([...cs.map(c=>'top-'+c.id),...at.flatMap(p=>shardsAt(p.lat,p.lon,1.5))])].filter(f=>!ready.has(f)&&!stocked.has(f)).slice(0,14)){if(document.hidden||T()!==t)return;stocked.add(f);try{const r=await fetch('data/'+f+'.json',{priority:'low'});if(!r.ok)throw 0;await r.arrayBuffer()}catch{stocked.delete(f);return}}}
 async function places(lat,lon,r,fs=shardsAt(lat,lon,r)){const d=r/111,e=d/Math.cos(lat*Math.PI/180);
-  const got=await Promise.allSettled(fs.map(load));if(fs.length&&got.every(x=>x.status==='rejected'))throw new Error('load');
-  const own=IDX.cities.find(c=>c.lat===lat&&c.lon===lon&&r>=c.r)?.id,st=picks().filter(p=>p.city===own||dist(lat,lon,p.lat,p.lon)<=r),out=[...st];
+  const[got,tops]=await Promise.all([Promise.allSettled(fs.map(load)),Promise.all(IDX.cities.filter(c=>dist(lat,lon,c.lat,c.lon)<c.r*1.2+r).map(sights))]);if(fs.length&&got.every(x=>x.status==='rejected'))throw new Error('load');
+  const own=IDX.cities.find(c=>c.lat===lat&&c.lon===lon&&r>=c.r)?.id,here=p=>p.city===own||dist(lat,lon,p.lat,p.lon)<=r,st=[...picks().filter(here),...tops.flat().filter(here).map(p=>({...p}))],out=[...st];
   const same=(p,s)=>Math.abs(p.lat-s.lat)<.003&&Math.abs(p.lon-s.lon)<.003&&(p.n===s.n||p.n===s.alt||p.n.startsWith(s.n)&&p.n.length<s.n.length+3);
-  const nz=s=>s.replaceAll('臺','台').replace(/[\s()（）]/g,''),off=(p,s)=>Math.abs(p.lat-s.lat)<.012&&Math.abs(p.lon-s.lon)<.012&&(nz(p.n)===nz(s.n)||nz(p.n).endsWith(nz(s.n))&&nz(p.n).length<nz(s.n).length+5);
-  for(const g of got)if(g.status==='fulfilled')for(const p of g.value){if(Math.abs(p.lat-lat)>d||Math.abs(p.lon-lon)>e)continue;if(dist(lat,lon,p.lat,p.lon)>r)continue;const s=st.find(s=>same(p,s)||p.x&&p.k===s.k&&off(p,s));if(s){if(p.x&&!s.x){s.x=p.x;s.ad||=p.ad;s.ph||=p.ph;s.web||=p.web}continue}out.push(p)}
+  const nz=s=>s.replaceAll('臺','台').replace(/[\s()（）]/g,''),off=(p,s)=>Math.abs(p.lat-s.lat)<.012&&Math.abs(p.lon-s.lon)<.012&&(nz(p.n)===nz(s.n)||nz(p.n).endsWith(nz(s.n))&&nz(p.n).length<nz(s.n).length+5),known=(p,s)=>s.top&&p.k==='a'&&Math.abs(p.lat-s.lat)<.015&&Math.abs(p.lon-s.lon)<.015&&[p.n,p.alt].some(x=>x&&(nz(x)===nz(s.n)||s.alt&&nz(x)===nz(s.alt)));
+  for(const g of got)if(g.status==='fulfilled')for(const p of g.value){if(Math.abs(p.lat-lat)>d||Math.abs(p.lon-lon)>e)continue;if(dist(lat,lon,p.lat,p.lon)>r)continue;const s=st.find(s=>same(p,s)||p.x&&p.k===s.k&&off(p,s)||known(p,s));if(s){if(p.x&&!s.x){s.x=p.x;s.ad||=p.ad;s.ph||=p.ph;s.web||=p.web}continue}out.push(p)}
   return out.map(p=>({...p,d:dist(lat,lon,p.lat,p.lon)}))}
+/* 整個城市的景點：精選、知名景點，再來是其他的；距離從 mid 算 */
+const ofCity=(p,c)=>c.cc!=='TW'||(c.id==='tw-ludao'?/綠島|蘭嶼/.test(p.ad):p.ad.startsWith(c.zh.split('（')[0])&&!(c.id==='tw-taitung'&&/綠島鄉|蘭嶼鄉/.test(p.ad)));
+async function region(c,all){const m=mid(c),A=[...picks().filter(p=>p.city===c.id).map((p,i)=>({...p,sc:500-i})),...(await sights(c)).map((p,i)=>({...p,sc:400-i}))];
+  if(all){const nz=s=>s.replace(/[\s()（）]/g,''),L=await load(c.cc==='TW'?'spots':c.id),by=new Set(A.flatMap(p=>[p.n,p.alt]).filter(Boolean).map(nz));
+    for(const p of L)if(p.k==='a'&&p.t!=='town'&&ofCity(p,c)&&!by.has(nz(p.n))&&!(p.alt&&by.has(nz(p.alt))))A.push({...p,sc:Math.min(p.sc||0,250)})}
+  return A.map(p=>({...p,d:dist(m.lat,m.lon,p.lat,p.lon)}))}
 const rank=(p,r)=>p.sc-(p.d/Math.max(r,.5))*45;
 /* 打字找名稱時，範圍外的也找：各城市精選、全台觀光署景點和鄉鎮市區（spots）、亞洲常用中文地名（asia）。v 是 simp 過的字，A 是範圍內已經有的。
    名字一樣的排最前面，再來是精選和開頭一樣的，最後看遠近 */
@@ -120,7 +133,7 @@ async function far(v,c,A=[],max=800){if(v.length<2)return[];const S=await load(c
 async function online(){if(!WEB)return;
   try{const q=Object.keys(CUR).filter(c=>c!=='TWD');const r=await fetch('https://api.frankfurter.dev/v2/rates?base=twd&quotes='+q.join(',').toLowerCase());if(!r.ok)throw 0;const a=await r.json();const o={TWD:1};for(const x of a)if(x.rate>0)o[x.quote]=1/x.rate;if(Object.keys(o).length>3){rates={date:a[0].date,r:o};LS.set('rates',rates)}}catch{}}
 /* 天氣存三小時，沒有網路時先給上次查到的 */
-const wx=LS.get('wx',{});async function weather(c){if(!WEB)return null;const o=wx[c.id];if(o&&Date.now()-o.at<108e5)return o.d;try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`);if(!r.ok)throw 0;const d=(await r.json()).daily;wx[c.id]={at:Date.now(),d};LS.set('wx',wx);return d}catch{return o?.d||null}}
+const wx=LS.get('wx',{});async function weather(c){if(!WEB)return null;const o=wx[c.id];if(o&&Date.now()-o.at<108e5)return o.d;try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${mid(c).lat}&longitude=${mid(c).lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`);if(!r.ok)throw 0;const d=(await r.json()).daily;wx[c.id]={at:Date.now(),d};LS.set('wx',wx);return d}catch{return o?.d||null}}
 const WX=c=>c<2?'晴':c<3?'多雲':c===3?'陰':c<50?'有霧':c<68?'下雨':c<78?'下雪':c<83?'陣雨':c<87?'陣雪':'雷雨';
 async function showWx(el,c,date){const w=await weather(c);if(!w||!el.isConnected)return;const i=w.time.indexOf(date);if(i<0)return;el.textContent=`${WX(w.weather_code[i])} ${Math.round(w.temperature_2m_min[i])}–${Math.round(w.temperature_2m_max[i])}° 降雨 ${w.precipitation_probability_max[i]??'–'}%`}
 /* ── 畫面 ── */
@@ -213,20 +226,28 @@ function drawMap(P,c,line,dots){const el=$('#map');if(!el||!window.L)return;map=
   for(const d of dots||[])L.circleMarker([d.lat,d.lon],{radius:3,stroke:false,fillColor:sea,fillOpacity:.35,interactive:false}).addTo(map);
   if(line&&P.length>1)L.polyline((Array.isArray(line)?line:P).map(p=>[p.lat,p.lon]),{color:sea,weight:3,dashArray:'2 8'}).addTo(map);
   for(const p of P){const m=L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="pin ${p.me?'me':''}" style="width:30px;height:30px">${esc(p.lab)}</div>`,iconSize:[30,30],iconAnchor:[4,30]}),title:p.n}).addTo(map);const d=document.createElement('div');d.textContent=p.n;m.bindTooltip(d,{direction:'top',offset:[10,-26]});if(!p.me){const a=document.createElement('a');a.href=gmap(p.n,p.ad);a.target='_blank';a.rel='noopener';a.textContent=p.n+'　開 Google 地圖';m.bindPopup(a,{offset:[10,-20]})}}
-  if(P.length>1)map.fitBounds(P.map(p=>[p.lat,p.lon]),{padding:[36,36],maxZoom:16,animate:false});else map.setView(P.length?[P[0].lat,P[0].lon]:[c.lat,c.lon],P.length?15:12);}
-function centre(){const t=T();if(near.at==='gps'&&near.gps)return near.gps;const x=near.at&&live(t.items).find(i=>i.id===near.at&&i.lat!=null);if(x)return x;const c=near.at&&IDX.cities.find(c=>c.id===near.at)||cityOf(t,day);return{lat:c.lat,lon:c.lon,n:c.zh+'市中心',city:c}}
+  if(P.length>1)map.fitBounds(P.map(p=>[p.lat,p.lon]),{padding:[36,36],maxZoom:16,animate:false});else map.setView(P.length?[P[0].lat,P[0].lon]:(m=>[m.lat,m.lon])(mid(c)),P.length?15:12);}
+function centre(){const t=T();if(near.at==='gps'&&near.gps)return near.gps;const x=near.at&&live(t.items).find(i=>i.id===near.at&&i.lat!=null);if(x)return x;if(near.area&&near.at===near.area.key)return near.area;
+  const c=near.at&&IDX.cities.find(c=>c.id===near.at)||cityOf(t,day),m=mid(c);return{lat:m.lat,lon:m.lon,n:m.mid||c.zh,city:c}}
+/* 以城市為中心看景點時，預設是整個城市，不限幾公里 */
+const canAll=()=>{const C=centre();return!!C.city&&!C.key},whole=()=>near.whole&&near.k==='a'&&!anyKind()&&canAll();
 const slotNow=()=>near.slot&&near.slotDay===day?near.slot:null;
 /* 打字搜尋時先不分類別，免得在「景點」找不到咖啡店；再點分類才縮小 */
 const anyKind=()=>near.all&&!!near.q.trim(),kindOn=k=>!anyKind()&&near.k===k,RANGE=[.5,1,3,10,30],wider=()=>RANGE.find(r=>r>near.r);
 function nearV(){const t=T(),C=centre(),S=live(t.items).filter(x=>x.lat!=null).sort((a,b)=>a.day-b.day||mins(a.t1)-mins(b.t1)),c=cityOf(t,day);
-  const val=near.at==='gps'?'gps':near.at&&S.some(x=>x.id===near.at)?near.at:(C.city||c).id;
-  $('#view').innerHTML=`<div class="top pad flat"><div class="row">${backBtn()}<h1 class="grow">附近</h1>${segBtn(near.map?'map':'list','nv')}</div><div class="search"><select id="nat" aria-label="以哪裡為中心">${near.gps?'<option value="gps">我現在的位置</option>':''}<optgroup label="城市">${[...new Set([(C.city||c).id,t.city,...Object.values(t.dc||{})])].map(i=>`<option value="${esc(i)}">${esc(city(i).zh)}</option>`).join('')}<option value="_">換其他城市…</option></optgroup>${S.length?`<optgroup label="行程裡的地點">${S.map(x=>`<option value="${esc(x.id)}">第 ${x.day+1} 天 ${esc(x.n)}</option>`).join('')}</optgroup>`:''}</select><select id="nr" aria-label="範圍" class="slim" style="width:104px">${[[.5,'500 公尺'],[1,'1 公里'],[3,'3 公里'],[10,'10 公里'],[30,'30 公里']].map(([v,n])=>`<option value="${v}" ${near.r==v?'selected':''}>${n}</option>`).join('')}</select>${WEB?`<button class="btn icon" data-a="gps" aria-label="用我現在的位置">${ic('gps')}</button>`:''}</div>
+  const val=near.at==='gps'?'gps':near.at&&S.some(x=>x.id===near.at)?near.at:C.key||(C.city||c).id;
+  $('#view').innerHTML=`<div class="top pad flat"><div class="row">${backBtn()}<h1 class="grow">附近</h1>${segBtn(near.map?'map':'list','nv')}</div><div class="search"><select id="nat" aria-label="以哪裡為中心">${near.gps?'<option value="gps">我現在的位置</option>':''}<optgroup label="城市">${[...new Set([(C.city||c).id,t.city,...Object.values(t.dc||{})])].map(i=>`<option value="${esc(i)}">${esc(city(i).zh)}</option>`).join('')}<option value="_">換其他城市…</option></optgroup><optgroup label="區域" id="nz" hidden></optgroup>${S.length?`<optgroup label="行程裡的地點">${S.map(x=>`<option value="${esc(x.id)}">第 ${x.day+1} 天 ${esc(x.n)}</option>`).join('')}</optgroup>`:''}</select><select id="nr" aria-label="範圍" class="slim" style="width:104px"></select>${WEB?`<button class="btn icon" data-a="gps" aria-label="用我現在的位置">${ic('gps')}</button>`:''}</div>
 </div><div class="chips stick pad" id="nk"><button data-a="savedhere">${ic('star')}收藏</button>${['a','f','c','s','h'].map(k=>`<button data-k="${k}" aria-pressed="${kindOn(k)}">${KIND[k]}</button>`).join('')}</div><div class="pad"><div class="search" style="margin-top:4px"><input id="nq" type="search" placeholder="店名、類型或路名" aria-label="搜尋附近" value="${esc(near.q)}"><select id="ns" aria-label="排序" class="slim" style="width:78px"><option value="best">推薦</option><option value="d" ${near.sort==='d'?'selected':''}>最近</option></select></div></div>
 <div class="pad split nearv"><div class="side" ${near.map||WIDE.matches?'':'hidden'}><div id="map"></div><p class="mute sm" id="mapn" style="margin-top:6px"></p></div><div><div class="nch"><p class="mute sm grow" id="nc">尋找中…</p><div class="addto sm" id="na"></div></div><ul class="pl" id="pl"></ul></div></div>`;
-  $('#nat').value=val;$('#nat').onchange=e=>{if(e.target.value==='_'){e.target.value=val;return cityDlg('看哪個城市附近？',id=>{near.at=id;near.r=10;nearV()})}near.at=e.target.value;if(city(near.at).id===near.at)near.r=Math.max(near.r,3);render()};
+  $('#nat').value=val;$('#nat').onchange=e=>{if(e.target.value==='_'){e.target.value=val;return cityDlg('看哪個城市附近？',id=>{near.at=id;near.r=3;near.whole=true;nearV()})}
+    const o=e.target.selectedOptions[0];near.at=e.target.value;if(o.area){near.area=o.area;near.r=o.area.r}else if(city(near.at).id===near.at){near.r=3;near.whole=true}else if(near.r>3)near.r=3;near.n=30;render()};
+  /* 區域：新宿、恆春這種，直接從下拉選 */
+  const ac=C.city||c,areas=L=>{const g=$('#nz');if(!g||!L.length)return;g.hidden=false;for(const p of L){const o=document.createElement('option'),key='area:'+ac.id+':'+p.n;o.value=key;o.textContent=p.n;o.area={key,lat:p.lat,lon:p.lon,n:p.n,city:ac,r:ac.cc==='TW'&&!/區$/.test(p.alt)?10:3};g.append(o)}$('#nat').value=val};
+  topOf(ac).then(L=>areas(L.filter(p=>p.t==='town')));
   $('#nk').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;near.k=b.dataset.k;near.all=false;near.n=30;marks();fill()};
-  $('#nr').onchange=e=>{near.r=+e.target.value;near.n=30;fill()};$('#ns').onchange=e=>{near.sort=e.target.value;fill()};
-  const marks=()=>$$('#nk [data-k]').forEach(x=>x.setAttribute('aria-pressed',kindOn(x.dataset.k)));
+  $('#nr').onchange=e=>{const v=+e.target.value;if(near.k==='a'&&!anyKind())near.whole=!v;if(v)near.r=v;near.n=30;fill()};$('#ns').onchange=e=>{near.sort=e.target.value;fill()};
+  const marks=()=>{$$('#nk [data-k]').forEach(x=>x.setAttribute('aria-pressed',kindOn(x.dataset.k)));
+    $('#nr').innerHTML=[...(near.k==='a'&&!anyKind()&&canAll()?[[0,'全區']]:[]),[.5,'500 公尺'],[1,'1 公里'],[3,'3 公里'],[10,'10 公里'],[30,'30 公里']].map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('#nr').value=whole()?0:near.r};marks();
   let q;$('#nq').oninput=e=>{const had=!!near.q.trim();near.q=e.target.value;if(!had||!near.q.trim())near.all=true;near.n=30;marks();clearTimeout(q);q=setTimeout(fill,250)};
   fill()}
 /* 按「加入」會放到哪一天、哪個空檔 */
@@ -235,6 +256,9 @@ function addTo(){const e=$('#na'),t=T(),g=slotNow();if(!e)return;
   if($('#nd'))$('#nd').onchange=x=>{day=+x.target.value;near.at||(C=>C!==cityOf(t,day).id&&render())($('#nat').value)}}
 let fillNo=0;
 async function fill(){const ul=$('#pl');if(!ul||!T())return;const no=++fillNo,C=centre(),mine=()=>no===fillNo&&ul.isConnected;addTo();
+  if(whole()){const c=C.city;let A=await region(c);if(!mine())return;paint(A,C,ul,true,[],1);
+    try{A=await region(c,1)}catch{if(mine()){paint(A,C,ul,false,[],1);$('#nc').insertAdjacentHTML('beforeend','，其他的讀不到 <button class="lnk" data-a="refill">再試一次</button>')}return}if(!mine())return;const v=simp(near.q.trim()),W=v?await far(v,{lat:C.lat,lon:C.lon,cc:c.cc},A):[];if(!mine())return;
+    return paint(A,C,ul,false,W,1)}
   // 要下載好幾塊資料時，先顯示離中心最近的那一塊，不用全部等完
   const all=shardsAt(C.lat,C.lon,near.r),one=shardsAt(C.lat,C.lon,.2);let part=false;
   if(one.length&&one.length<all.length&&all.filter(f=>!ready.has(f)).length>1)try{const A=await places(C.lat,C.lon,near.r,one);if(!mine())return;part=true;paint(A,C,ul,true)}catch{}
@@ -244,10 +268,10 @@ async function fill(){const ul=$('#pl');if(!ul||!T())return;const no=++fillNo,C=
   // 已經往下看或打開視窗了，就不要突然換掉清單
   if(part&&(scrollY>200||$('#dlg').open)){$('#nc').innerHTML='又找到更多地方 <button class="lnk" data-a="refill">更新清單</button>';return}
   paint(A,C,ul,false,W)}
-function paint(A,C,ul,part,W=[]){const q=simp(near.q.trim()),had=new Map(live(T().items).map(x=>[x.n,x])),pins=near.map||WIDE.matches;
-  A=withSaved(A,C,near.r);const any=anyKind(),hit=p=>{const s=simp(p.n);return rank(p,near.r)+(q?s===q?60:s.startsWith(q)?25:s.includes(q)?15:0:0)};let R=any?A:A.filter(p=>p.k===near.k);if(q)R=R.filter(p=>simp(p.n+' '+p.alt+' '+tname(p.t,p.k)+' '+p.ad).includes(q));
-  R.sort(near.sort==='d'?(a,b)=>a.d-b.d:(a,b)=>hit(b)-hit(a));const inN=R.length,rg=near.r<1?'500 公尺':near.r+' 公里';R=[...R,...W];const V=R.slice(0,near.n);near.res=V;
-  $('#nc').textContent=(inN?any?`找到 ${fmt(inN)} 個`:`${fmt(inN)} 個${KIND[near.k]}`:W.length?`${rg}內沒有「${near.q.trim()}」`:'')+(part?(inN?'，':'')+'還在找遠一點的…':'');const wr=wider();
+function paint(A,C,ul,part,W=[],all=0){const q=simp(near.q.trim()),had=new Map(live(T().items).map(x=>[x.n,x])),pins=near.map||WIDE.matches;
+  A=all?withSaved(A,C,0).map(p=>isSaved(p)?{...p,sv:1,sc:p.sc+300}:p):withSaved(A,C,near.r);const any=anyKind(),hit=p=>{const s=simp(p.n);return(all?p.sc:rank(p,near.r))+(q?s===q?60:s.startsWith(q)?25:s.includes(q)?15:0:0)};let R=any?A:A.filter(p=>p.k===near.k||near.k==='a'&&p.k!=='h'&&(p.star||p.top));if(q)R=R.filter(p=>simp(p.n+' '+p.alt+' '+tname(p.t,p.k)+' '+p.ad).includes(q));
+  R.sort(near.sort==='d'?(a,b)=>a.d-b.d:(a,b)=>hit(b)-hit(a));const inN=R.length,rg=all?C.city.zh.split('（')[0]:near.r<1?'500 公尺':near.r+' 公里';R=[...R,...W];const V=R.slice(0,near.n);near.res=V;
+  $('#nc').textContent=(inN?any?`找到 ${fmt(inN)} 個`:all?(part?'':`${fmt(inN)} 個景點，`)+(q?'':near.sort==='d'?'近的排前面，':'有名的排前面，')+`距離從${C.n}算`:`${fmt(inN)} 個${KIND[near.k]}`:W.length?`${rg}內沒有「${near.q.trim()}」`:'')+(part&&!all?(inN?'，':'')+'還在找遠一點的…':'');const wr=wider();
   ul.innerHTML=V.map((p,i)=>`${p.far&&!V[i-1]?.far?`<li class="farh"><h2>${rg}外的</h2></li>`:''}<li><div class="nr${shot(p)?' pho':''}"><div class="grow"><h3>${pins&&i<20&&!p.far?i+1+'. ':''}${ext(gmap(p.n,p.ad||C.city?.zh),esc(p.n),'nm')}</h3>${p.alt&&p.alt!==p.n?`<p class="sm mute">${esc(p.alt)}</p>`:''}<p class="sm"><span class="tag">${esc(tname(p.t,p.k))}</span>${(x=>x?`<span class="tag ok">已排第 ${x.day+1} 天</span>`:'')(had.get(p.n))}${p.sv?'<span class="tag ok">收藏</span>':p.star?'<span class="tag ok">精選</span>':''}<span class="mute">${km(p.d)}${p.ad?'・'+esc(p.ad):''}</span></p></div>${(u=>`<div class="${u?'wp':''}">${u?`<button class="ph" data-b="${i}" aria-label="看${esc(p.n)}的照片和介紹">${pimg(u,96)}</button>`:''}<button class="sv" data-sv="${i}" aria-pressed="${!!p.sv}" aria-label="收藏 ${esc(p.n)}">${ic('star')}</button></div>`)(shot(p))}</div>${p.x?.d?`<p class="sm desc">${esc(p.x.d)}</p>`:''}${p.x?.t?`<p class="sm one"><b>開放</b>　${esc(p.x.t)}</p>`:''}<div class="acts"><button class="btn main" data-p="${i}">${ic('plus')}加入</button><button class="btn" data-b="${i}">${p.k==='a'?'介紹・門票':p.k==='s'?'介紹・聯絡':'詳情・訂位'}</button>${ext(gmap(p.n,p.ad||C.city?.zh),ic('map')+'地圖')}</div></li>`).join('')+(R.length>near.n?'<li><button class="btn full" data-a="more">看更多</button></li>':'')+(R.length||part?'':`<li class="none"><p>${rg}內${q?`沒有「${esc(near.q.trim())}」`:'沒有收錄的'+KIND[near.k]}。</p><div class="acts">${wr?`<button class="btn main" data-a="wider">找 ${wr} 公里內</button>`:''}${ext(gmap(near.q.trim()||KIND[near.k],C.city?.zh||cityOf(T(),day).zh),ic('map')+'用 Google 地圖找')}</div></li>`);
   if(map){map.remove();map=null}if(pins)drawMap([{lat:C.lat,lon:C.lon,n:C.n,lab:'●',me:1},...V.slice(0,20).filter(p=>!p.far).map((p,i)=>({...p,lab:i+1}))],C,false,R.slice(20,1500).filter(p=>!p.far))}
 /* 收藏、取消收藏；回傳現在是不是收藏 */
@@ -277,7 +301,7 @@ function tool(){const t=T(),c=cityOf(t,day),cc=CC[c.cc],cu=cc.cur==='TWD'?'JPY':
 ${det('trip','行程設定','edit',`<div class="acts"><button class="btn" data-a="edittrip">改日期、名稱、城市</button><button class="btn" data-a="members">管理成員</button><button class="btn" data-a="import">匯入行程</button><button class="btn hot" data-a="deltrip">刪除這趟行程</button></div>`)}
 ${det('pack',`行李清單（${P.filter(x=>x.ok).length}/${P.length}）`,'bag',`<ul class="list">${P.map(x=>`<li><label class="row grow"><input type="checkbox" data-pk="${esc(x.id)}" ${x.ok?'checked':''}><span class="${x.ok?'done':''}">${esc(x.n)}</span></label><button class="x" data-pd="${esc(x.id)}" aria-label="刪除 ${esc(x.n)}">${ic('x')}</button></li>`).join('')}</ul><form id="pf" class="search"><input id="pn" placeholder="加一項，例如泳衣" aria-label="行李項目"><button class="btn main">加入</button></form>`)}
 ${cc===CC.TW?SOS()+FX()+PHR():FX()+PHR()+SOS()}
-${det('src','資料來源','map',`<p class="sm">讀連結標題：YouTube、Microlink。截圖辨識：Tesseract.js（Apache 2.0）；簡體轉繁體：OpenCC（MIT、Apache 2.0）。</p><p class="sm">景點、餐廳、住宿：${ext('https://overturemaps.org/','Overture Maps Foundation','')} 2026-12-16 版，含 Foursquare、Meta、Microsoft 等來源（CDLA-Permissive 2.0、Apache 2.0）。精選景點座標：© ${ext('https://www.openstreetmap.org/copyright','OpenStreetMap 貢獻者','')}（ODbL）。台灣景點與餐飲介紹：${ext('https://data.gov.tw/dataset/7777','交通部觀光署觀光資訊資料庫','')}（政府資料開放授權條款第 1 版）。部分台灣地址原本是英文，已用${ext('https://github.com/donma/taiwanaddresscityarearoadchineseenglishjson','中華郵政路名中英對照表','')}（MIT）自動轉成中文。${WEB?`天氣：${ext('https://open-meteo.com/','Open-Meteo','')}（CC BY 4.0）。`:''}海外急難專線：${ext('https://www.boca.gov.tw/cp-87-2121-7a5da-1.html','外交部領事事務局','')}。</p>${PH?`<p class="sm" style="margin-top:8px">景點照片：${ext('https://commons.wikimedia.org/','Wikimedia Commons','')} 的攝影者（CC BY、CC BY-SA），從 ${ext('https://github.com/cvdfoundation/google-landmark','Google Landmarks Dataset v2','')} 取得；台灣其他景點是觀光署的照片。</p><button class="lnk" data-a="credits">看每張照片的拍攝者和授權</button>`:''}<p class="sm mute" style="margin-top:8px">開放資料沒有評價和即時營業狀況，偶爾會有歇業或位置偏差，出發前請用 Google 地圖再確認。</p>`)}
+${det('src','資料來源','map',`<p class="sm">讀連結標題：YouTube、Microlink。截圖辨識：Tesseract.js（Apache 2.0）；簡體轉繁體：OpenCC（MIT、Apache 2.0）。</p><p class="sm">景點、餐廳、住宿：${ext('https://overturemaps.org/','Overture Maps Foundation','')} 2026-12-16 版，含 Foursquare、Meta、Microsoft 等來源（CDLA-Permissive 2.0、Apache 2.0）。精選和知名景點的部分座標：© ${ext('https://www.openstreetmap.org/copyright','OpenStreetMap 貢獻者','')}（ODbL）。台灣景點與餐飲介紹：${ext('https://data.gov.tw/dataset/7777','交通部觀光署觀光資訊資料庫','')}（政府資料開放授權條款第 1 版）。部分台灣地址原本是英文，已用${ext('https://github.com/donma/taiwanaddresscityarearoadchineseenglishjson','中華郵政路名中英對照表','')}（MIT）自動轉成中文。${WEB?`天氣：${ext('https://open-meteo.com/','Open-Meteo','')}（CC BY 4.0）。`:''}海外急難專線：${ext('https://www.boca.gov.tw/cp-87-2121-7a5da-1.html','外交部領事事務局','')}。</p>${PH?`<p class="sm" style="margin-top:8px">景點照片：${ext('https://commons.wikimedia.org/','Wikimedia Commons','')} 的攝影者（CC BY、CC BY-SA），從 ${ext('https://github.com/cvdfoundation/google-landmark','Google Landmarks Dataset v2','')} 取得；台灣其他景點是觀光署的照片。</p><button class="lnk" data-a="credits">看每張照片的拍攝者和授權</button>`:''}<p class="sm mute" style="margin-top:8px">開放資料沒有評價和即時營業狀況，偶爾會有歇業或位置偏差，出發前請用 Google 地圖再確認。</p>`)}
 </div>`;
   $$('details').forEach(d=>d.ontoggle=()=>{if(d.open)openTool=d.dataset.d;else if(openTool===d.dataset.d)openTool=''});
   const f=()=>{const k=$('#fc').value,r=rate(k),a=+$('#fa').value||0;$('#fo').textContent=`約 NT$ ${(a*r)<100?(a*r).toFixed(1):fmt(a*r)}`};const g=()=>{$('#fr').value=+rate($('#fc').value).toPrecision(5);f()};g();$('#fa').oninput=f;$('#fc').onchange=g;$('#fr').onchange=e=>{const v=+e.target.value;t.rate={...t.rate};if(v>0)t.rate[$('#fc').value]=v;else delete t.rate[$('#fc').value];save();g()};
@@ -439,7 +463,7 @@ const act={...PLANACT,close:closeDlg,install:installDlg,novia:()=>{LS.set('via',
  deltrip:()=>confirmDlg('刪除這趟行程？',`「${esc(T().name)}」的行程和分帳都會刪掉。`,'刪除',()=>{const o=T();dropTrip(cur);goHub();setTimeout(()=>undo(`已刪除「${o.name}」`,()=>{trips[o.id]=o;cur=o.id;save(o,false);render()}),350)}),
  daycity:()=>cityDlg(`第 ${day+1} 天在哪個城市？`,id=>{const t=T(),old={...t.dc};t.dc={...t.dc};for(let i=day;i<t.days;i++)if(i===day||!(i in old))t.dc[i]=id;save();render();undo(`第 ${day+1} 天起改為${city(id).zh}`,()=>{t.dc=old;save();render()})}),
  goday:id=>{day=+id;go('plan')},staynight:id=>{day=+id;go('plan');act.addstay()},alltodo:()=>{allTodo=true;render()},noslot:()=>{near.slot=null;fill()},
- nearitem:(id,b)=>{const x=T().items.find(i=>i.id===id);if(x)day=x.day;near.at=id;near.k=b.dataset.nk||'f';near.r=1;near.q='';near.slot=null;go('near')},explore:()=>{near.at=null;near.k='a';near.r=10;near.slot=null;go('near')},
+ nearitem:(id,b)=>{const x=T().items.find(i=>i.id===id);if(x)day=x.day;near.at=id;near.area=null;near.k=b.dataset.nk||'f';near.r=1;near.q='';near.slot=null;go('near')},explore:()=>{near.at=null;near.k='a';near.r=10;near.slot=null;go('near')},
  eatnow:()=>{const t=T(),n=zone(tzOf(cityOf(t,0))),di=Math.round((pd(n.d)-pd(t.start))/864e5);near.slot=null;near.at=null;if(di>=0&&di<t.days){day=di;const L=visits(t,di).filter(x=>x.lat!=null&&mins(x.t1)<=mins(n.t)),h=stayFrom(t,di);near.at=L.at(-1)?.id||(h?.lat!=null?h.id:null)}near.k='f';near.r=near.at?1:3;near.q='';go('near')},
  more:()=>{near.n+=30;fill()},refill:fill,wider:()=>{near.r=wider()||near.r;const e=$('#nr');if(e)e.value=near.r;fill()},
  gps:()=>{toast('正在定位…');navigator.geolocation?.getCurrentPosition(p=>{near.gps={lat:p.coords.latitude,lon:p.coords.longitude,n:'你的位置'};near.at='gps';near.r=1;if(tab==='near')render()},()=>toast('拿不到位置，請在手機設定允許定位'),{enableHighAccuracy:true,timeout:12000})},

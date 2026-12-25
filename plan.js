@@ -73,9 +73,9 @@ function nightRow(t){const S=staysOn(t,day),c=cityOf(t,day);if(!S.length&&day>=t
 /* ── 空檔：一行就好，點了才看詳情 ── */
 function gapsOf(L,c,now=-1){const G=[],has=x=>x?.lat!=null;if(!L.length)return G;let end=0,last=null;
   const add=g=>{if(now>=0){if(g.b<=now+30)return;if(g.a<now)g.a=up5(now)}if(g.b-g.a>=60)G.push(g)};
-  if(mins(L[0].t1)-540>=120)add({a:540,b:mins(L[0].t1),at:has(L[0])?L[0]:c,name:has(L[0])?L[0].n:c.zh,before:L[0].id});
+  if(mins(L[0].t1)-540>=120)add({a:540,b:mins(L[0].t1),at:has(L[0])?L[0]:mid(c),name:has(L[0])?L[0].n:c.zh,before:L[0].id});
   L.forEach((x,i)=>{const e=Math.max(end,endOf(x)),nx=L[i+1];if(has(x))last=x;const b=nx?mins(nx.t1):1260;
-    if(b-e>=(nx?60:90))add({a:e,b,at:last||c,name:last?last.n:c.zh,after:x.id});end=e});return G}
+    if(b-e>=(nx?60:90))add({a:e,b,at:last||mid(c),name:last?last.n:c.zh,after:x.id});end=e});return G}
 const slotKind=(a,b)=>{const m=[[690,810],[1050,1200]].some(([s,e])=>Math.min(b,e)-Math.max(a,s)>=45);return m?'f':b-a>=90?'a':'c'};
 const gapRow=g=>`<li class="gap" data-gap="${g.a}-${g.b}"><div class="gh"><strong>空檔 ${dur(g.b-g.a)}</strong><span class="mute sm">${hm(g.a)}–${hm(g.b)}</span><button class="lnk" data-a="gapmore" data-g="${g.a}-${g.b}">看更多</button></div><div class="sg"><span class="mute sm">找附近能去的…</span></div></li>`;
 const chip=(p,i)=>`<button class="pc" data-i="${i}"><strong class="one">${p.sv?ic('star'):''}${esc(p.n)}</strong><span class="one">${esc(p.sv&&!p.t?'收藏':tname(p.t,p.k))}${p.d!=null?'・'+km(p.d):''}</span></button>`;
@@ -228,7 +228,8 @@ function autoDlg(){const t=T(),c=cityOf(t,day),L=visits(t,day),last=L.at(-1),fro
   seed();draw();$('#am').onchange=sum;$('#at0').onchange=e=>{t0=+e.target.value;sum()};
   $('#ag').onclick=()=>{const O=make().map(x=>({...x,id:sid(T().items),day}));closeDlg();if(!O.length)return;flash=O[0].id;change(O,`已排好 ${O.length} 站`)};
   /* 精選不夠多的城市，用附近分數高的景點補 */
-  if(A.length<8)places(c.lat,c.lon,Math.min(c.r,18)).then(B=>{if(!$('#al'))return;const have=new Set([...A.map(p=>p.n),...live(t.items).map(x=>x.n)]),empty=!A.length;A=[...A,...B.filter(p=>p.k==='a'&&!have.has(p.n)).sort((a,b)=>rank(b,8)-rank(a,8)).slice(0,14-A.length)];if(empty)seed();draw()}).catch(()=>{})}
+  if(A.length<14)sights(c).then(async B=>{B=B.filter(p=>!A.some(q=>q.n===p.n)&&!live(t.items).some(x=>x.n===p.n)).slice(0,14-A.length);
+    if(B.length){if(!$('#al'))return;const empty=!A.length;A=[...A,...B];if(empty)seed();draw()}return A.length<8?places(mid(c).lat,mid(c).lon,Math.min(c.r,18)):[]}).then(B=>{if(!B?.length)return;if(!$('#al'))return;const have=new Set([...A.map(p=>p.n),...live(t.items).map(x=>x.n)]),empty=!A.length;A=[...A,...B.filter(p=>p.k==='a'&&!have.has(p.n)).sort((a,b)=>rank(b,8)-rank(a,8)).slice(0,14-A.length)];if(empty)seed();draw()}).catch(()=>{})}
 
 /* app.js 的動作表會把這些收進去 */
 const PLANACT={item:stopDlg,add:()=>editItem(fromBlank()),addstay:()=>editItem({k:'h',day,t1:'15:00',t2:'15:30',nights:1}),daymenu:dayMenu,fixday:fixDay,route:routeDlg,late30:()=>shiftDay(30),early30:()=>shiftDay(-30),auto:()=>autoDlg(),

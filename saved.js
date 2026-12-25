@@ -56,9 +56,11 @@ async function spotsIn(text,c){const A=c?await loadPlaces(c):[],hit=[],cz=c?c.zh
   text=text.replace(POSTAD,m=>'\n'+' '.repeat(Math.max(0,m.length-1)));if((text.match(/[\s：:，,；;。]\d{1,2}[.、)）]\s*[^\d\s.]/g)||[]).length>1)text=text.replace(/[\s：:，,；;。](?=\d{1,2}[.、)）]\s*[^\d\s.])/g,'\n');text=text.split('\n').map(l=>/^\s*(?:⏰|🕐|🕙|⏱|☎|📞|📱|💰|💵|🚗|🅿)|營業時間|公休|電話\s*[:：]|低消/u.test(l)?' '.repeat(l.length):l).join('\n');const Z=pkey(text);
   const bad=z=>z.length<3||NOTSPOT.test(z)||cz.some(n=>z===n||NOTSPOT.test(z.replace(n,''))||z.startsWith(n)&&(/^[市县]?.{1,3}[区乡镇]$/.test(z.slice(n.length))||isArea(z.slice(n.length).replace(/^[市县]/,''))))||GENERIC.test(z)||/^(.{2,3}[市县])?.{1,3}[区乡镇]$/.test(z)||/^.{1,2}[^夜][市县]$/.test(z);
   const strip=s=>{s=s.replace(/(\S)\s*[#＃]\S.*$/u,'$1').replace(BULLET,'').replace(/\d{1,2}[:：]\d{2}(\s*[-~–]\s*\d{1,2}[:：]\d{2})?/g,' ').replace(/[！!？?。].*$/,'').replace(/^([^\p{L}\p{N}]*[\p{L}\p{N}][^\n]*?)\s*\p{Extended_Pictographic}.*$/u,'$1').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})）]+$/gu,'').trim();if(offDish(s))return s;for(const z of c?c.zh.split(/[・（）]/):[]){const k=z.replace(/[市縣]$/,'');if(s.startsWith(k)&&s.length>k.length+1)s=s.slice(s.startsWith(z)?z.length:k.length).trim()}return s};
-  for(const p of A){const z=p.z.find(z=>z.length>=(p.star||p.x?3:4)&&!bad(z)&&Z.includes(z));if(z)hit.push({p,z,i:Z.indexOf(z)})}
+  // 「在東市場吃了某某店」：市場只是說明位置
+  const where=(p,z)=>p.t==='market'&&/^(?:里|內|内|旁|對面|对面|附近|吃|的|買|买)/.test(Z.slice(Z.indexOf(z)+z.length));
+  for(const p of A){const z=p.z.find(z=>z.length>=(p.star||p.x?3:4)&&!bad(z)&&Z.includes(z)&&!where(p,z));if(z)hit.push({p,z,i:Z.indexOf(z)})}
   // 離市區遠的景點（七美、阿里山）不在上面的範圍，用全台名單再找一次
-  if(c)for(const p of await load(c.cc==='TW'?'spots':'asia').catch(()=>[])){if(p.t==='town'||(c.cc==='TW'?!p.ad.startsWith(c.zh.slice(0,2)):dist(c.lat,c.lon,p.lat,p.lon)>80))continue;const z=zOf(p).find(z=>z.length>3&&!bad(z)&&Z.includes(z));if(z&&!hit.some(h=>h.z===z))hit.push({p:{...p,d:dist(c.lat,c.lon,p.lat,p.lon),x:p.x??1},z,i:Z.indexOf(z)})}
+  if(c)for(const p of await load(c.cc==='TW'?'spots':'asia').catch(()=>[])){if(p.t==='town'||(c.cc==='TW'?!p.ad.startsWith(c.zh.slice(0,2)):dist(c.lat,c.lon,p.lat,p.lon)>80))continue;const z=zOf(p).find(z=>z.length>3&&!bad(z)&&Z.includes(z)&&!where(p,z));if(z&&!hit.some(h=>h.z===z))hit.push({p:{...p,d:dist(c.lat,c.lon,p.lat,p.lon),x:p.x??1},z,i:Z.indexOf(z)})}
   // 同一段文字只留最長、最可靠的一個
   hit.sort((a,b)=>b.z.length-a.z.length||(rank(b.p,c.r)||0)-(rank(a.p,c.r)||0));const out=[];for(const h of hit)if(!out.some(o=>h.i<o.i+o.z.length&&o.i<h.i+h.z.length||o.z.includes(h.z)))out.push(h);
   // 有記號的、清單裡的、寫在「」裡的，就算沒收錄也留著；短短一行的（截圖常見）要對得到才算

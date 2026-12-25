@@ -179,7 +179,7 @@ async function cityPlace(names,c,k){if(/[fcht]/.test(k||''))return null;const ba
   return null}
 async function findPlace(names,c,A,k){A??=await loadPlaces(c);const all=A;if(k==='h')A=A.filter(p=>p.k==='h');
   const towns=new Set(CITYZ()),town=q=>towns.has(q.replace(/[市县]$/,'')),cut=q=>{for(const t of towns)if(q.length-t.length>1&&q.startsWith(t))return q.slice(t.length).replace(/^[市县](?=..)/,'');return''};
-  const good=p=>p.star||p.x,top=L=>L.sort((a,b)=>rank(b,c.r)-rank(a,c.r))[0],area=q=>typeof isArea==='function'&&isArea(q);
+  const good=p=>p.star||p.x||p.top,top=L=>L.sort((a,b)=>rank(b,c.r)-rank(a,c.r))[0],area=q=>typeof isArea==='function'&&isArea(q);
   const nick=q=>pkey(Object.entries(NICK).find(([k])=>pkey(k)===q)?.[1]||'');
   const Q=[...new Set(names.map(pkey).flatMap(q=>[q,nick(q),cut(q),nick(cut(q))]))].filter(q=>q.length>1&&!GENERIC.test(q)&&!/^(搭|坐)/.test(q)&&(!town(q)||picks().some(p=>pkey(p.n)===q)));if(!Q.length)return cityPlace(names,c,k);
   const hit=(L,F)=>{for(const f of F)for(const q of Q){const M=L.filter(p=>p.z.some(z=>f(q,z,p)));if(M.length)return top(M)}return null};let r;
@@ -258,7 +258,7 @@ ${rest.length?`<details class="rest"><summary>有 ${rest.length} 行沒排進去
   all()}
 
 /* ── 幫還沒決定的那一餐、那個活動挑一家 ── */
-function pickDlg(id){const t=T(),x=t.items.find(i=>i.id===id);if(!x)return;const v=look(x),c=cityOf(t,x.day),L=items(t,x.day).filter(y=>y===x||!nightsOf(y)),b=before(L,L.findIndex(y=>y.id===id)),at=b||c,re=v.tbd&&v.q==='餐廳'?null:wants(v.q),what=v.tbd?x.n+'吃哪一家？':v.l?`去哪一家吃${x.n.replace(/^吃/,'')}？`:v.q==='住宿'?'住哪裡？':`${x.n}要去哪裡？`;let V=[],own=null,no=0;
+function pickDlg(id){const t=T(),x=t.items.find(i=>i.id===id);if(!x)return;const v=look(x),c=cityOf(t,x.day),L=items(t,x.day).filter(y=>y===x||!nightsOf(y)),b=before(L,L.findIndex(y=>y.id===id)),at=b||mid(c),re=v.tbd&&v.q==='餐廳'?null:wants(v.q),what=v.tbd?x.n+'吃哪一家？':v.l?`去哪一家吃${x.n.replace(/^吃/,'')}？`:v.q==='住宿'?'住哪裡？':`${x.n}要去哪裡？`;let V=[],own=null,no=0;
   openDlg(`<div class="in"><div class="hd"><h2 class="pn">${esc(what)}</h2>${X}</div><div class="search" style="margin-top:12px"><input id="kq" type="search" autocomplete="off" placeholder="店名，或貼上 Google 地圖連結" aria-label="店名，或貼上 Google 地圖連結"></div>
 <div class="two" style="margin-top:10px">${WEB?`<label class="btn" id="sl">${ic('pic')}<span>用截圖帶入</span><input type="file" id="ki" accept="image/*" class="vh"></label>`:''}${ext(gmap((b?b.n+'附近 ':c.zh+' ')+v.q),ic('map')+'Google 地圖找')}</div>
 <p class="sm" id="ks" role="status" style="margin-top:12px"></p><ul class="pl" id="kl"></ul><p class="mute sm" style="margin-top:12px">在 Google 地圖看到喜歡的，截圖，或按「分享」複製連結，回到這裡帶入就好。</p></div>`);
@@ -269,7 +269,7 @@ function pickDlg(id){const t=T(),x=t.items.find(i=>i.id===id);if(!x)return;const
   const list=async()=>{const me=++no,q=simp($('#kq').value.trim());let A;try{A=await places(at.lat,at.lon,q?c.r:b?5:Math.min(c.r,12))}catch{return say('地點資料讀不到，請確認網路，或用上面的 Google 地圖找。',1)}if(q&&!v.l&&!v.tbd&&x.k!=='h')A=[...A,...await far(q,c,A)];if(me!==no||!$('#kl'))return;
     const txt=p=>simp(p.n+' '+(p.alt||'')+' '+tname(p.t,p.k)),kinds=v.l||v.tbd?'fc':x.k==='h'||v.q==='住宿'?'h':'';let M=withSaved(A,at,q?c.r:12).filter(p=>q?txt(p).includes(q):(!kinds||kinds.includes(p.k))&&(re?re.test(txt(p)):p.k===(x.k==='c'?'c':'f')));
     M.sort((a,b)=>!!b.sv-!!a.sv||(q?near1st(a,q)-near1st(b,q):0)||rank(b,3)-rank(a,3));V=[...(own?[own]:[]),...M.slice(0,15)];draw();
-    say(own?'':V.length?(q?`找到 ${M.length} 個${M.length>V.length?'，先看這些':''}：`:`${b?b.n+'附近':c.zh.replace(/[市縣]$/,'')+'市中心附近'}的${v.tbd?'餐廳':x.n.replace(/^吃/,'')}，先看這些：`):q?'沒有收錄這一家。可以按「Google 地圖找」，再把連結貼回來。':'附近沒有收錄，請用「Google 地圖找」，再截圖或貼連結帶入。')};
+    say(own?'':V.length?(q?`找到 ${M.length} 個${M.length>V.length?'，先看這些':''}：`:`${b?b.n:at.mid||c.zh.replace(/[市縣]$/,'')+'市中心'}附近的${v.tbd?'餐廳':x.n.replace(/^吃/,'')}，先看這些：`):q?'沒有收錄這一家。可以按「Google 地圖找」，再把連結貼回來。':'附近沒有收錄，請用「Google 地圖找」，再截圖或貼連結帶入。')};
   const take=async L=>{const{p}=await linkPlace(L,c);own={...p,k:p.sure?p.k:x.k||'f',d:null};if(!$('#kl'))return;V=[own];draw();say('讀到這一家，沒錯就按「選」：')};
   let w;$('#kq').oninput=e=>{clearTimeout(w);own=null;const s=e.target.value.trim(),u=getUrl(s);w=setTimeout(async()=>{if(!u)return list();no++;V=[];draw();say('正在讀連結…');const r=await readLink(u),L=r.map||{full:(await toTrad(r.text||'')).split('\n')[0].slice(0,40)};if(!$('#kq'))return;L.full||L.lat!=null?take(L):say(`${r.list?'這是整份清單的連結，請打開想去的那一家再複製。':r.lim?'今天免費讀連結的次數用完了。':'這個連結讀不到店名。'}也可以在 Google 地圖打開那家店，截圖後按「用截圖帶入」。`,1)},u?50:300)};
   if($('#ki'))$('#ki').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;no++;V=[];draw();const first='準備讀圖，第一次要下載約 6 MB…';say(first);ocrSay=m=>say(m.status==='recognizing text'?`讀圖中 ${Math.round(m.progress*100)}%`:first);

@@ -41,7 +41,7 @@ async function ocrWorker(){if(ocr)return ocr;const base=new URL('lib/ocr/',locat
 /* 深色截圖反白、縮到適合辨識的大小 */
 async function prep(file){const url=URL.createObjectURL(file);try{const im=new Image();im.src=url;await im.decode();const k=Math.min(2,Math.max(.4,1300/im.naturalWidth)),w=Math.round(im.naturalWidth*k),h=Math.min(9000,Math.round(im.naturalHeight*k)),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,im.naturalHeight*k);
     const d=g.getImageData(0,0,w,h),p=d.data;let sum=0;for(let i=0;i<p.length;i+=4){const v=p[i]*.3+p[i+1]*.59+p[i+2]*.11;p[i]=v;sum+=v}const inv=sum/(p.length/4)<115;for(let i=0;i<p.length;i+=4){const v=inv?255-p[i]:p[i];p[i]=p[i+1]=p[i+2]=v}g.putImageData(d,0,0);return{c,h,phone:h/w>1.9}}finally{URL.revokeObjectURL(url)}}
-async function readShots(F,x,say){stopRec();const go=$('#sg'),inp=$('#si');go.disabled=inp.disabled=true;let out='';
+async function readShots(F,x,say,then=smartGo){stopRec();const go=$('#sg'),inp=$('#si');go.disabled=inp.disabled=true;let out='';
   try{for(let i=0;i<F.length;i++){const tag=F.length>1?`第 ${i+1}/${F.length} 張，`:'';say(tag+'準備辨識，第一次要下載約 6 MB…');
       ocrSay=m=>{if($('#st'))say(m.status==='recognizing text'?`${tag}辨識中 ${Math.round(m.progress*100)}%`:tag+'準備辨識，第一次要下載約 6 MB…')};
       const{c,h,phone}=await prep(F[i]),w=await ocrWorker(),r=await w.recognize(c,{},{text:true,blocks:true});
@@ -51,7 +51,7 @@ async function readShots(F,x,say){stopRec();const go=$('#sg'),inp=$('#si');go.di
   finally{if(go.isConnected)go.disabled=inp.disabled=false}
   if(!x.isConnected)return;out=out.replace(/([\u3040-\u9fff）、，。：])[ \t]+(?=[\u3040-\u9fff（、，。：])/g,'$1').replace(/\n{2,}/g,'\n').trim();
   if(!out)return say('圖片裡沒有讀到文字，換一張清楚一點的試試。',1);
-  x.value=smartText=(smartText.trim()?smartText.trim()+'\n':'')+out;smartGo(say)}
+  x.value=smartText=(smartText.trim()?smartText.trim()+'\n':'')+out;then(say)}
 /* 時間在左、地點在右的版面會被拆成兩塊，依高度排回同一行 */
 function byRow(L){const A=L.map(l=>({t:l.text.trim(),x:l.bbox.x0,y:(l.bbox.y0+l.bbox.y1)/2,h:l.bbox.y1-l.bbox.y0})).filter(l=>l.t).sort((a,b)=>a.y-b.y),R=[];
   for(const l of A){const r=R.at(-1);if(r&&Math.abs(l.y-r.y)<Math.min(l.h,r.h)*.55)r.a.push(l);else R.push({y:l.y,h:l.h,a:[l]})}
@@ -78,8 +78,9 @@ async function smartGo(say){await lib('parse.js');const today=ds(new Date()),t=s
 const GENERIC=/^(早餐|午餐|晚餐|宵夜|下午茶|咖啡厅|咖啡|饭店|酒店|民宿|旅馆|餐厅|自由活动|休息|集合|出发|退房|入住|回家|机场|车站|高铁|火车|夜市|老街)$/;
 /* 差一個字：同音字、辨識時看錯、多一個或少一個字 */
 const near1=(a,b)=>{if(Math.min(a.length,b.length)<3||Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(i+(a.length>=b.length))===b.slice(i+(b.length>=a.length))};
-async function findPlace(names,c){let A=[];try{A=await places(c.lat,c.lon,c.r)}catch{return null}
-  for(const p of A)p.z=[pkey(p.n),pkey(p.alt)].filter(Boolean);const good=p=>p.star||p.x,top=L=>L.sort((a,b)=>rank(b,c.r)-rank(a,c.r))[0];
+async function loadPlaces(c){let A=[];try{A=await places(c.lat,c.lon,c.r)}catch{}for(const p of A)p.z=[pkey(p.n),pkey(p.alt)].filter(Boolean);return A}
+async function findPlace(names,c,A){A??=await loadPlaces(c);
+  const good=p=>p.star||p.x,top=L=>L.sort((a,b)=>rank(b,c.r)-rank(a,c.r))[0];
   const Q=[...new Set(names.map(pkey))].filter(q=>q.length>1&&!GENERIC.test(q)&&!/^(搭|坐)/.test(q));
   for(const f of[(q,z)=>z===q,(q,z,p)=>z.startsWith(q)&&(q.length>2||good(p)),(q,z,p)=>good(p)&&z.length>2&&q.startsWith(z),(q,z,p)=>good(p)&&q.length>2&&z.includes(q),(q,z,p)=>good(p)&&near1(q,z)])
     for(const q of Q){const L=A.filter(p=>p.z.some(z=>f(q,z,p)));if(L.length)return top(L)}

@@ -125,16 +125,17 @@ const WX=c=>c<2?'晴':c<3?'多雲':c===3?'陰':c<50?'有霧':c<68?'下雨':c<78?
 async function showWx(el,c,date){const w=await weather(c);if(!w||!el.isConnected)return;const i=w.time.indexOf(date);if(i<0)return;el.textContent=`${WX(w.weather_code[i])} ${Math.round(w.temperature_2m_min[i])}–${Math.round(w.temperature_2m_max[i])}° 降雨 ${w.precipitation_probability_max[i]??'–'}%`}
 /* ── 畫面 ── */
 const TABS=[['home','總覽','over'],['plan','行程','plan'],['near','附近','near'],['split','分帳','split'],['tool','工具','tool']];
-let map=null,tick=null,dirty=false,popping=false,leaving=false,daysX=0;
+let map=null,tick=null,dirty=false,popping=false,leaving=false,late=0,daysX=0;
 const HIST=WEB&&!window.claude;
 const push=s=>{try{history.pushState(s,'')}catch{}};
 function setHub(v){hub=v;LS.set('hub',v)}
 function go(t){closeDlg();tab=t;if(hub&&T()){setHub(false);if(HIST)history.state?.dlg?history.replaceState({trip:1},''):push({trip:1})}scrollTo(0,0);render()}
-function goHub(){const s=HIST&&history.state;if(s?.trip){leaving=true;setTimeout(()=>{if(leaving){leaving=false;setHub(true);render()}},700);return history.go(s.dlg?-2:-1)}setHub(true);scrollTo(0,0);render()}
+/* 連按兩下只退一次；視窗還在退回去時，先等它退完再回主頁，不然會一路退出 App */
+function goHub(){if(leaving||late)return;if(popping){late=setTimeout(()=>{late=0;popping=false;goHub()},400);return}const s=HIST&&history.state;if(s?.trip){leaving=true;setTimeout(()=>{if(leaving){leaving=false;setHub(true);render()}},700);return history.go(s.dlg?-2:-1)}setHub(true);scrollTo(0,0);render()}
 /* iPhone 從左邊往右滑、Android 按返回：有視窗就先關視窗，沒有才回主頁。
    視窗打開時在瀏覽紀錄多放一格 dlg，用按鈕關掉時再把那一格退掉 */
 if(HIST)addEventListener('popstate',e=>{const d=$('#dlg'),s=e.state;
-  if(popping){popping=false;if(!hub&&T()&&!s?.trip)push({trip:1});if(d.open)push({...history.state,dlg:1});return}
+  if(popping){popping=false;if(!hub&&T()&&!s?.trip)push({trip:1});if(d.open)push({...history.state,dlg:1});if(late){clearTimeout(late);late=0;goHub()}return}
   if(d.open&&!leaving){if(!dirty)return closeDlg();dirty=false;push({...s,dlg:1});return toast('內容還沒存，再返回一次就會關掉')}
   leaving=false;if(s?.dlg)return history.back();
   const h=!(s?.trip&&T());if(h!==hub){closeDlg();setHub(h);scrollTo(0,0);render()}});

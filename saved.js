@@ -20,12 +20,14 @@ ${BOX('連結、貼文內容或店名，可以直接改','貼上 Google 地圖�
 /* ── 讀連結 ── */
 async function readLink(u){let lim=false;const src=SRC(u),j=async a=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(a,{signal:c.signal});if(r.status===429)lim=true;return r.ok?await r.json():null}catch{return null}finally{clearTimeout(t)}};
   // 地圖的長網址裡就有店名和地址，不用再問別人
-  const map=mapUrls(u).length?fromMapUrl(u)||{full:'',ad:''}:null;if(map&&(map.full||map.lat!=null||map.list))return{src,map,list:map.list,text:map.full};
+  const map=mapUrls(u).length?fromMapUrl(u)||{full:'',ad:''}:null;if(map&&(map.full||map.ad||map.lat!=null||map.list))return{src,map,list:map.list,text:map.full};
   if(!WEB||src==='IG')return{src,text:''};
   if(src==='YouTube'){const d=await j('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(u));return{src,text:d?.title||'',title:d?.title}}
   const r=await j('https://api.microlink.io/?url='+encodeURIComponent(u)),d=r?.data;if(!d)return{src,text:'',lim};
   // 地圖的短網址：先看它轉到哪個長網址，再用頁面標題「店名 · 地址」補
-  if(map){const P=[...(r.redirects||[]).map(x=>x.url),d.url].map(x=>fromMapUrl(x||'')).filter(Boolean),m={full:'',ad:'',...(P.find(x=>x.full)||P.find(x=>x.lat!=null))},t=(d.title||'').split(/\s+·\s+/),n=/^google( maps| 地圖)?$/i.test(t[0].trim())?'':t[0].trim();
+  if(map){const P=[...(r.redirects||[]).map(x=>x.url),d.url].map(x=>fromMapUrl(x||'')).filter(Boolean),m={full:'',ad:'',...(P.find(x=>x.full)||P.find(x=>x.ad)||P.find(x=>x.lat!=null))},t=(d.title||'').split(/\s+·\s+/);let n=/^google( maps| 地圖)?$/i.test(t[0].trim())?'':t[0].trim();
+    // 標題也可能是「郵遞區號＋地址＋店名」
+    const own=splitAd(n);if(own){n=own.full;m.ad||=own.ad}
     if(!m.full&&P.some(x=>x.list))return{src,list:1,text:''};if(!m.full||n.length>1&&m.full.startsWith(n))m.full=n;m.alt=n;m.ad||=n?t.slice(1).join(' '):'';m.cell||=P.find(x=>x.cell)?.cell;m.desc=/^find local businesses/i.test(d.description||'')?'':d.description||'';return{src,map:m,text:m.full}}
   const own=/on (Threads|Instagram)|^(Threads|Instagram|Facebook)$/.test(d.title||'');return{src,text:[own?'':d.title,d.description].filter(Boolean).join('\n'),title:own?d.description:d.title}}
 
@@ -48,7 +50,7 @@ async function spotsIn(text,c){if(!c)return[];const A=await loadPlaces(c),Z=pkey
 /* 地圖連結或店家頁的截圖：店名、地址、城市都有，直接帶入 */
 const CARD=/^(餐廳|住宿|地點)：(.{2,40}?)(?:（([^（）]*[路街道巷村里段][^（）]*號[^（）]*)）)?$/gm;
 async function shopsIn(say,M,C){const S=[];let lim=false,list=false;const add=async(L,url,back)=>{const q=await linkPlace(L,back);if(!S.some(x=>x.n===q.p.n&&x.p.ad===q.p.ad))S.push({n:q.p.n,p:q.p,link:q.p,cid:q.c?.id||back?.id||'',url})};
-  for(const[i,u]of M.entries()){say(M.length>1?`正在讀第 ${i+1}/${M.length} 個地圖連結…`:'正在讀地圖連結，大約要幾秒…');const r=await readLink(u);lim||=r.lim;list||=r.list;if(r.map&&(r.map.full||r.map.lat!=null))await add(r.map,u)}
+  for(const[i,u]of M.entries()){say(M.length>1?`正在讀第 ${i+1}/${M.length} 個地圖連結…`:'正在讀地圖連結，大約要幾秒…');const r=await readLink(u);lim||=r.lim;list||=r.list;if(r.map&&(r.map.full||r.map.ad||r.map.lat!=null))await add(r.map,u)}
   const T0=hub?null:T();C.sort((a,b)=>!a[3]-!b[3]);for(const c of C){const id=S.find(x=>x.cid)?.cid||(c[3]?'':T0?cityOf(T0,day).id:'');await add({full:c[2],ad:c[3]||'',desc:{餐廳:'餐廳',住宿:'住宿 飯店'}[c[1]]||''},'',id?city(id):null)}
   return{S,why:list?'這是整份清單的連結，讀不到裡面有哪些店。請打開想存的那一家，再複製它的連結。':(lim?'今天免費讀連結的次數用完了。':'這個連結讀不到內容。')+'請在 Google 地圖打開這家店，截一張圖，回上一步按「選截圖」，店名和地址就會自動帶入。'}}
 async function findSpots(say){await lib('parse.js');const tw=await toTrad(saveText);if(tw!==saveText&&$('#sx'))$('#sx').value=saveText=tw;const M=mapUrls(saveText).slice(0,5),C=[...saveText.matchAll(CARD)].slice(0,8),G=M.length||C.length?await shopsIn(say,M,C):null,S1=G?.S||[],all=saveText,only=all.replace(MAPURL,'').replace(CARD,'').trim(),u=getUrl(only);

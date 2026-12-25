@@ -383,6 +383,10 @@ async function tidyAds(){const L=[...Object.values(trips).flatMap(t=>live(t.item
   if(!L.length||LS.get('ads','')===left())return;
   for(const x of L)try{const p=(await places(x.lat,x.lon,.05)).find(p=>p.n===x.n);if(p?.ad&&!enAd(p.ad))x.ad=p.ad}catch{return}
   LS.set('trips',trips);keepSaved();LS.set('ads',left());if(!$('#dlg').open&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render()}
+/* 以前貼地圖連結時，把郵遞區號當成店名存下來的（例如「106」），從地址找回真正的店名 */
+async function tidyNums(){const L=[...Object.values(trips).flatMap(t=>live(t.items)),...saved].filter(x=>/^\d(?:\d\d)?$/.test((x.n||'').trim())&&/^\d{0,6}\s*(?:台灣|臺灣)?[\u4e00-\u9fff]{2}[市縣]/.test(x.ad||''));if(!L.length)return;
+  try{await Promise.all(['smart.js','saved.js','maplink.js'].map(lib));for(const x of L){const s=splitAd(x.ad)||splitAd('100'+x.ad);if(!s||!s.full&&x.lat!=null&&(await places(x.lat,x.lon,.1)).some(p=>p.n===x.n.trim()))continue;const{p}=await linkPlace({...s,...(x.lat!=null?{lat:x.lat,lon:x.lon}:{})});x.n=p.n;x.ad=p.ad||s.ad;if(x.lat==null&&p.lat!=null){x.lat=p.lat;x.lon=p.lon}}}catch(e){return console.error(e)}
+  LS.set('trips',trips);keepSaved();if(!$('#dlg').open&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render()}
 /* 有新版就自動換上：打開時、從背景切回來時都檢查；正在填資料就等關掉視窗再換 */
 function keepFresh(){const sw=navigator.serviceWorker,had=!!sw.controller;let done=false;
   sw.addEventListener('controllerchange',()=>{if(!had||done)return;const go=()=>{if(done)return;if($('#dlg').open)return $('#dlg').addEventListener('close',()=>setTimeout(go,400),{once:true});done=true;try{sessionStorage.setItem('jtz.back',JSON.stringify({tab,day}))}catch{}location.reload()};go()});
@@ -396,7 +400,7 @@ async function boot(state){try{state??=JSON.parse(sessionStorage.getItem('jtz.ba
   const h=location.hash,sp=new URLSearchParams(location.search),shared=['su','sx','st'].map(k=>sp.get(k)).filter(Boolean).join('\n'),s0=HIST&&history.state?.trip&&!hub?{trip:1}:null;
   if(HIST){history.replaceState(s0,'',location.pathname);if(!hub&&T()&&!s0)push({trip:1})}
   render();if(shared)smart(null,()=>saveDlg(shared));await openLink(h);
-  online().then(()=>{if(tab==='split'||tab==='tool')render()});sync();if(!LS.get('zh',0))tidyZh();tidyAds();
+  online().then(()=>{if(tab==='split'||tab==='tool')render()});sync();if(!LS.get('zh',0))tidyZh();tidyAds();tidyNums();
   if(WEB&&'serviceWorker'in navigator)keepFresh()}
 window.claude?.hot?.snapshot?.(()=>({tab,day}));
 if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data);

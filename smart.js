@@ -102,7 +102,7 @@ const leftover=(txt,S)=>{const K=S.flatMap(x=>[x.n,x.note,...(x.V||[])]).map(pke
 /* 貼上的 Google 地圖連結換成店名 */
 /* 文字裡的地圖連結換成店名；讀到的地址和位置先記著，確認時直接用 */
 const linkP={},zhAd=ad=>/[\u4e00-\u9fff][路街道巷村里段]/.test(ad)&&!/[a-z]{3}/i.test(ad)?`（${ad}）`:'';
-async function mapLinks(txt,say){for(const u of mapUrls(txt).slice(0,5)){say('正在讀地圖連結，大約要幾秒…');const r=await readLink(u);if(!r.map||!r.map.full&&r.map.lat==null)continue;const{p}=await linkPlace(r.map);linkP[pkey(p.n)]=p;txt=txt.replace(u,()=>`\n地點：${p.n}${zhAd(p.ad)}\n`)}return txt}
+async function mapLinks(txt,say){for(const u of mapUrls(txt).slice(0,5)){say('正在讀地圖連結，大約要幾秒…');const r=await readLink(u);if(!r.map||!r.map.full&&!r.map.ad&&r.map.lat==null)continue;const{p}=await linkPlace(r.map);linkP[pkey(p.n)]=p;txt=txt.replace(u,()=>`\n地點：${p.n}${zhAd(p.ad)}\n`)}return txt}
 const clockNow=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 async function smartGo(say){await lib('parse.js');const t=smartNew?null:T(),today=ds(new Date()),txt=await mapLinks(await toTrad(smartText),say),x=$('#sx');if(!x)return;if(txt!==smartText)x.value=smartText=txt;
   const C=CITYZ(),R=parsePlan(txt,{...(t?{start:t.start,days:t.days,day}:{day:0}),today,now:clockNow(),cities:C}),seen=new Set();

@@ -31,7 +31,7 @@ function readCmd(p,t,dayAt,was,prefer){p=drop(p,new RegExp('^()[\\s，,]*(?:'+HE
   else if(m=z.match(new RegExp(`^(把|将)?(.{1,30}?)(?:的?时间)?(?:也|都|先|就)*(${CSET})(成|到|为|至|在|去|吃|看|住|喝)?(.{1,30})$`))){verb=m[3]+(m[4]||'');who=sub(p,(m[1]||'').length,(m[1]||'').length+m[2].length);after=sub(p,z.length-m[5].length)}
   if(!who)return null;let w=whichOf(who,dayAt);if(!w.all&&!w.q&&was?.q)w={...w,q:was.q};else if(w.all&&was?.q&&/的$/.test(who.z.trim()))w={...w,all:false,q:was.q};if(w.day==null&&was?.day!=null&&!w.all){const k=stopsFor(t,{...w,day:was.day},prefer);if(k.length)w={...w,day:was.day}}
   let L=stopsFor(t,w,prefer);const many=w.all;
-  // 「籃球比賽跟薑母鴨」：一次說好幾站
+  // 「博物館跟火鍋」：一次說好幾站
   if(!L.length&&/跟|和|与|、|还有/.test(who.z)){const each=who.z.split(/跟|和|与|、|还有/).map(q=>stopsFor(t,{...whichOf(pr(q),dayAt),...(w.day!=null?{day:w.day}:{})},prefer));if(each.length>1&&each.every(k=>k.length))L=each.map(k=>k[0]),w.all=true}
   if(!L.length)return strong?{miss:who.s.trim()}:null;const E=[],S=[],off=i=>!w.all&&!many&&i>0;
   if(del)return{E:L.map((x,i)=>({op:'del',id:x.id,off:off(i)})),S,w};

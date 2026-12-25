@@ -16,6 +16,7 @@
 - 地點：Overture Maps Foundation（2026-12-16 版）
 - 精選景點座標與街道底圖：© OpenStreetMap 貢獻者（ODbL）
 - 台灣景點與餐飲介紹：交通部觀光署，依政府資料開放授權條款第 1 版
+- 截圖辨識：Tesseract.js（Apache 2.0）；簡轉繁：OpenCC（MIT、Apache 2.0）
 - 天氣：Open-Meteo；匯率：Frankfurter
 
 ## 自己執行

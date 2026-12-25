@@ -146,3 +146,16 @@ body.hub main{padding-bottom:32px}.hubw{max-width:640px}
 /* 裝成 App 時，iPhone 頂端會有一段模糊，往下讓一點 */
 @media(display-mode:standalone){.hero{padding-top:calc(34px + env(safe-area-inset-top,0px))}.top{padding-top:calc(26px + env(safe-area-inset-top,0px))}}
 @media(min-width:900px){body.hub main{padding-left:0}.hubw{margin:0 auto}}
+
+/* 用說的或截圖 */
+.big2{min-height:92px;flex-direction:column;gap:6px;cursor:pointer;position:relative}.big2 svg.i{width:30px;height:30px}
+.big2:focus-within{outline:3px solid var(--sea);outline-offset:2px}
+.big2[aria-pressed=true]{background:var(--hot);color:light-dark(#fff,#10201f)}
+.smart:empty{display:none}.btn:disabled{opacity:.5}
+.rvs{display:grid;gap:10px;margin-top:14px}
+.rv{border:0;margin:0;background:var(--soft);border-radius:16px;padding:12px;display:grid;gap:8px}
+.rv.no>:not(:first-child){display:none}.rv.no .rn{opacity:.5;text-decoration:line-through}
+.rv .rc{width:24px;height:24px;flex:none;accent-color:var(--sea)}.rv .rn{font-weight:700;font-size:17px}
+.rt{display:grid;grid-template-columns:92px 1fr 1fr;gap:6px}.rt>*{padding:9px 6px}.rt input::-webkit-calendar-picker-indicator{display:none}
+.rp{display:flex;align-items:center;gap:6px}.rp svg.i{width:18px;height:18px;color:var(--sea)}.ru{min-height:40px;padding:0 4px;color:var(--sea);text-decoration:underline;flex:none}
+.rb{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:12px 0 4px;margin-top:6px;background:var(--bg)}

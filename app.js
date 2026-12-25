@@ -199,7 +199,7 @@ ${det('src','資料來源','map',`<p class="sm">截圖辨識：Tesseract.js（Ap
 const sosHtml=x=>`<h3 style="margin-top:10px">${x.n}</h3><ul class="list">${x.em.map(([a,b])=>`<li><span class="grow">${a}</span>${/或/.test(b)?`<b class="num">${b}</b>`:`<a class="btn hot num" href="tel:${b.replace(/\D/g,'')}">${b}</a>`}</li>`).join('')}${x===CC.TW?'':`${x.toll?`<li><span class="grow">外交部急難救助（當地免付費）</span><a class="num" href="tel:${x.toll.replace(/\D/g,'')}">${x.toll}</a></li>`:''}<li><span class="grow">外交部急難救助（付費）</span><a class="num" href="tel:+886800085095">+886-800-085-095</a></li>`}</ul>`;
 /* ── 對話框 ── */
 const X=`<button type="button" class="x" data-a="close" aria-label="關閉">${ic('x')}</button>`;
-function openDlg(h){const d=$('#dlg');d.innerHTML=h;if(!d.open)d.showModal();d.scrollTop=0}
+function openDlg(h){const d=$('#dlg');d.innerHTML=h;if(!d.open)d.showModal();const t=$('h2',d);if(t){t.tabIndex=-1;t.focus()}d.scrollTop=0}
 const closeDlg=()=>$('#dlg').open&&$('#dlg').close();
 $('#dlg').addEventListener('click',e=>{if(e.target===e.currentTarget)closeDlg()});
 function cityDlg(title,cb){const g={};for(const c of IDX.cities)(g[c.cc]??=[]).push(c);
@@ -299,12 +299,16 @@ async function sync(){if(!window.claude?.use)return;db=await window.claude.use('
     if(!s.metadata.fromCache){const known=new Set(LS.get('synced',[]));for(const id in trips)if(!seen.has(id)){if(known.has(id)&&!pend.has(id)){delete trips[id];ch=true}else if(first)pend.add(id)}LS.set('synced',[...seen]);first=false;flush()}
     if(!trips[cur]){cur=Object.values(trips).sort((a,b)=>(b.u||0)-(a.u||0))[0]?.id||null;ch=true}
     if(ch){LS.set('trips',trips);LS.set('cur',cur);if(!$('#dlg').open&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render()}},()=>{db=null})}
+/* 有新版就自動換上：打開時、從背景切回來時都檢查；正在填資料就等關掉視窗再換 */
+function keepFresh(){const sw=navigator.serviceWorker,had=!!sw.controller;let done=false;
+  sw.addEventListener('controllerchange',()=>{if(!had||done)return;const go=()=>{if(done)return;if($('#dlg').open)return $('#dlg').addEventListener('close',()=>setTimeout(go,400),{once:true});done=true;location.reload()};go()});
+  sw.register('sw.js',{updateViaCache:'none'}).then(r=>{const f=()=>document.visibilityState==='visible'&&r.update().catch(()=>{});document.addEventListener('visibilitychange',f);if(had)f()}).catch(()=>{})}
 async function boot(state){if(state?.tab){tab=state.tab;day=state.day||0}
   try{const r=await fetch('data/index.json');if(!r.ok)throw 0;IDX=await r.json()}catch{$('#view').innerHTML='<p class="boot">讀不到地點資料。<br>如果是直接點開檔案，請改用「開啟App.bat」。</p>';return}
   for(const id in trips)if(!okTrip(trips[id]))delete trips[id];if(!trips[cur])cur=Object.keys(trips)[0]||null;
   render();const h=location.hash.match(/#t=([\w-]+)/);if(h){try{const t=await unpack('#t='+h[1]);history.replaceState(null,'',location.pathname);take(t)}catch{toast('這個連結不完整，請朋友重新傳一次')}}
   online().then(()=>{if(tab==='split'||tab==='tool')render()});sync();
-  if(WEB&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+  if(WEB&&'serviceWorker'in navigator)keepFresh()}
 window.claude?.hot?.snapshot?.(()=>({tab,day}));
 if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data);
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG'&&e.target.closest('#dlg'))e.target.remove()},true);

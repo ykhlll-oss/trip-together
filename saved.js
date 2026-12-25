@@ -91,7 +91,7 @@ function savedDlg(cid){const all=[...saved].sort((a,b)=>b.u-a.u),C=[...new Set(a
 <div class="two" style="margin-top:18px">${all.length?'<button class="btn" id="vx">備份或分享收藏</button>':''}<button class="btn${all.length?'':' full'}" id="vi">匯入收藏</button></div></div>`);
   $('#va').onclick=()=>saveDlg('');if($('#vs'))$('#vs').onchange=e=>{svKind='';savedDlg(e.target.value)};
   $$('[data-vk]').forEach(b=>b.onclick=()=>{svKind=b.dataset.vk;savedDlg(cid)});
-  $$('[data-vp]').forEach(b=>b.onclick=()=>{const x=saved.find(s=>s.id===b.dataset.vp);editItem({...fromPlace(x),note:x.note||''})});
+  $$('[data-vp]').forEach(b=>b.onclick=()=>{const x=saved.find(s=>s.id===b.dataset.vp);placeDlg(x)});
   $$('[data-ve]').forEach(b=>b.onclick=()=>editSaved(b.dataset.ve,cid));
   if($('#vx'))$('#vx').onclick=async()=>copy('JTZS:'+(await pack({saved})),'已複製備份碼，貼到記事本或傳給家人就可以');
   $('#vi').onclick=()=>{openDlg(`<form id="vq"><div class="hd"><h2>匯入收藏</h2>${X}</div><label class="f">貼上備份碼<textarea id="vt" rows="5" required></textarea></label><button class="btn main full" style="margin-top:14px">匯入</button></form>`);$('#vq').onsubmit=async e=>{e.preventDefault();

@@ -175,7 +175,7 @@ ${rest.length?`<details class="rest"><summary>有 ${rest.length} 行沒排進去
   $('#rk').onclick=()=>swap.length?closeDlg():smartDlg(smartNew);
   form.onsubmit=e=>{e.preventDefault();const stop=(el,m)=>{el.focus();toast(m)},out=[];
     if(!t){if(!cid)return stop($('#gc'),'請先選城市');if(!$('#gn').value.trim())return stop($('#gn'),'請填行程名稱');const d=span();if(d<1)return stop($('#ge'),'結束日期要在開始日期之後');if(d>60)return stop($('#ge'),'一趟最多 60 天')}
-    for(const[i,el]of F.entries()){if(!$('.rc',el).checked)continue;const n=$('.rn',el).value.trim(),a=$('.r1',el).value,b=$('.r2',el).value;if(!n)return stop($('.rn',el),'有一站沒有名稱');if(!a||!b)return stop($(a?'.r2':'.r1',el),`「${n}」的時間沒有填`);if(mins(b)<mins(a))return stop($('.r2',el),`「${n}」的結束時間要晚於開始時間`);
+    for(const[i,el]of F.entries()){if(!$('.rc',el).checked)continue;const n=$('.rn',el).value.trim(),a=$('.r1',el).value,b=$('.r2',el).value;if(!n)return stop($('.rn',el),'有一站沒有名稱');if(!a||!b)return stop($(a?'.r2':'.r1',el),`「${n}」的時間沒有填`);if(badEnd(mins(a),mins(b),S[i].k))return stop($('.r2',el),`「${n}」的結束時間要晚於開始時間`);
       const x=S[i],p=x.p&&x.p.n===n?x.p:null;out.push({n,day:+$('.rd',el).value,t1:a,t2:b,k:kindFor(x,p),bk:x.bk||'',meet:'',note:(p&&isAddr(x.note)?'':x.note||'').slice(0,400),...(p?{...(p.lat!=null?{lat:p.lat,lon:p.lon}:{}),ad:p.ad||'',ph:p.ph||'',web:p.web||''}:{}),...(x.ad&&!p?{ad:x.ad}:{}),...(x.alts?{alts:x.alts}:{})})}
     if(!out.length)return toast('至少要勾選一站');
     const text=smartText,b=base(),made=t?null:newTrip({name:$('#gn').value.trim(),city:cid,start:b.start,days:b.days},['我']);if(t&&cur!==t.id){cur=t.id;near.at=null;near.slot=null}
@@ -184,7 +184,7 @@ ${rest.length?`<details class="rest"><summary>有 ${rest.length} 行沒排進去
   all()}
 
 /* ── 幫還沒決定的那一餐、那個活動挑一家 ── */
-function pickDlg(id){const t=T(),x=t.items.find(i=>i.id===id);if(!x)return;const v=look(x),c=cityOf(t,x.day),L=items(t,x.day),b=before(L,L.findIndex(y=>y.id===id)),at=b||c,re=v.tbd&&v.q==='餐廳'?null:wants(v.q),what=v.tbd?x.n+'吃哪一家？':v.l?`去哪一家吃${x.n.replace(/^吃/,'')}？`:v.q==='住宿'?'住哪裡？':`${x.n}要去哪裡？`;let V=[],own=null,no=0;
+function pickDlg(id){const t=T(),x=t.items.find(i=>i.id===id);if(!x)return;const v=look(x),c=cityOf(t,x.day),L=items(t,x.day).filter(y=>y===x||!nightsOf(y)),b=before(L,L.findIndex(y=>y.id===id)),at=b||c,re=v.tbd&&v.q==='餐廳'?null:wants(v.q),what=v.tbd?x.n+'吃哪一家？':v.l?`去哪一家吃${x.n.replace(/^吃/,'')}？`:v.q==='住宿'?'住哪裡？':`${x.n}要去哪裡？`;let V=[],own=null,no=0;
   openDlg(`<div class="in"><div class="hd"><h2>${esc(what)}</h2>${X}</div><div class="search" style="margin-top:12px"><input id="kq" type="search" autocomplete="off" placeholder="店名，或貼上 Google 地圖連結" aria-label="店名，或貼上 Google 地圖連結"></div>
 <div class="two" style="margin-top:10px">${WEB?`<label class="btn" id="sl">${ic('pic')}<span>用截圖帶入</span><input type="file" id="ki" accept="image/*" class="vh"></label>`:''}${ext(gmap((b?b.n+'附近 ':c.zh+' ')+v.q),ic('map')+'Google 地圖找')}</div>
 <p class="sm" id="ks" role="status" style="margin-top:12px"></p><ul class="pl" id="kl"></ul><p class="mute sm" style="margin-top:12px">在 Google 地圖看到喜歡的，截圖，或按「分享」複製連結，回到這裡帶入就好。</p></div>`);

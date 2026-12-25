@@ -1,7 +1,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#fff,#10201f);--ink:light-dark(#14302f,#eef6f3);--mute:light-dark(#566b69,#a3bab6);
 --line:light-dark(#dde6e4,#2b413f);--soft:light-dark(#f1f6f5,#1a2e2c);--card:light-dark(#fff,#162826);
---sun:light-dark(#ffc93c,#c98f0a);--sunink:light-dark(#14302f,#fff);--sea:light-dark(#0b6b6b,#4fc3ba);--seaink:light-dark(#fff,#0b1f1e);
+--sun:light-dark(#ffc93c,#efb52e);--sunink:#14302f;--sea:light-dark(#0b6b6b,#4fc3ba);--seaink:light-dark(#fff,#0b1f1e);
 --hot:light-dark(#d93a20,#ff8a70);--gap:light-dark(#fff4d1,#3a3010)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -129,3 +129,20 @@ details>div{padding:2px 0 18px}
 .glink{grid-column:2;justify-self:start;margin:-6px 0 12px 19px;padding:6px 13px;font-size:15px}
 .stop .bd{padding-bottom:12px}
 .pl h3+p{margin-top:5px}dialog ol{padding-left:1.4em;margin:6px 0}
+
+/* 主頁與返回 */
+.btn.back{padding:9px 14px 9px 8px;gap:3px;flex:none}
+.hero .btn.back,.hero .btn.right{background:#fff;color:#14302f}
+.hero .trip{display:block;min-height:0;margin-top:16px;font-size:17px}.hero .trip+.big{margin-top:2px}
+.top .btn.back+h1{font-size:26px}
+.trips{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.trips li{background:var(--soft);border-radius:16px;overflow:hidden}
+.trips li>button:first-child{display:flex;align-items:center;gap:8px;width:100%;min-height:76px;padding:12px 12px 12px 16px;text-align:left}
+.trips strong{font-size:18px;line-height:1.35;display:block}
+.trips .when{background:var(--sun);color:var(--sunink);font-weight:600;flex:none;margin:0}
+.trips .off{width:100%;min-height:44px;border-top:1px solid var(--line);font-size:15px;color:var(--mute)}
+.demo{margin-top:16px;background:var(--gap);border-radius:16px;padding:14px 16px}.demo p{font-weight:600;margin-bottom:10px}
+body.hub main{padding-bottom:32px}.hubw{max-width:640px}
+/* 裝成 App 時，iPhone 頂端會有一段模糊，往下讓一點 */
+@media(display-mode:standalone){.hero{padding-top:calc(34px + env(safe-area-inset-top,0px))}.top{padding-top:calc(26px + env(safe-area-inset-top,0px))}}
+@media(min-width:900px){body.hub main{padding-left:0}.hubw{margin:0 auto}}

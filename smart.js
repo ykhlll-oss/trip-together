@@ -6,8 +6,10 @@ $('#dlg').addEventListener('close',stopRec);
 
 /* 文字框：跟著內容長高，貼上的簡體立刻轉成繁體。打字、說話時只記內容，不動框裡的字 */
 const BOX=(label,hint,v)=>`<div class="row" style="margin-top:4px"><label class="grow sm" for="sx" style="font-weight:600">${label}</label><button type="button" class="ru" id="sc">清空</button></div><textarea id="sx" rows="6" placeholder="${hint}">${esc(v)}</textarea>`;
-function textBox(say,keep){const x=$('#sx'),sync=()=>{keep(x.value);x.style.height='auto';x.style.height=Math.min(innerHeight*.46,Math.max(150,x.scrollHeight+4))+'px';$('#sc').hidden=!x.value};
-  x.oninput=()=>{sync();if(isHans(x.value))say('收到簡體字，整理時會自動轉成繁體。')};x.onchange=sync;
+function textBox(say,keep){const x=$('#sx'),max=()=>innerHeight*.46,sync=()=>{keep(x.value);x.style.height='auto';x.style.height=Math.min(max(),Math.max(150,x.scrollHeight+4))+'px';$('#sc').hidden=!x.value};
+  // 打字、說話時只長高，不重排，免得打斷鍵盤的語音輸入
+  const grow=()=>{keep(x.value);$('#sc').hidden=!x.value;if(x.scrollHeight>x.clientHeight+2&&x.offsetHeight<max())x.style.height=Math.min(max(),x.scrollHeight+4)+'px'};
+  x.oninput=()=>{grow();if(isHans(x.value))say('收到簡體字，整理時會自動轉成繁體。')};x.onchange=sync;
   x.onpaste=()=>setTimeout(async()=>{const v=x.value,t=await toTrad(v);if(t!==v&&x.value===v){x.value=t;sync();say('已轉成繁體。')}});
   $('#sc').onclick=()=>{stopRec();x.value='';sync();say('')};sync();return sync}
 const sayer=(s,hot)=>{const e=$('#st');if(e){e.textContent=s;e.style.color=hot?'var(--hot)':''}};
@@ -15,27 +17,33 @@ const PICNOTE='選照片時 iPhone 會跳出隱私提醒，意思是 App 只看�
 
 function smartDlg(isNew){smartNew=isNew;stopRec();
   openDlg(`<div class="in"><div class="hd"><h2>用說的或截圖加行程</h2>${X}</div>
-<div class="two smart" style="margin-top:14px">${WEB&&SR?`<button type="button" class="btn big2" id="sm" aria-pressed="false">${ic('mic')}<span>開始說</span></button>`:''}${WEB?`<label class="btn big2" id="sl">${ic('pic')}<span>選截圖</span><input type="file" id="si" accept="image/*" multiple class="vh"></label>`:''}</div>
+<div class="two smart" style="margin-top:14px">${WEB&&(SR||IOS)?`<button type="button" class="btn big2" id="sm" aria-pressed="false">${ic('mic')}<span>${IOS?'用說的':'開始說'}</span></button>`:''}${WEB?`<label class="btn big2" id="sl">${ic('pic')}<span>選截圖</span><input type="file" id="si" accept="image/*" multiple class="vh"></label>`:''}</div>
 <p class="sm" id="st" role="status" style="margin-top:10px;min-height:22px"></p>
 ${BOX('說的內容或讀到的文字，可以直接改','第一天早上十點去赤崁樓，十二點吃度小月，下午三點到五點安平古堡',smartText)}
 <button class="btn main full" id="sg" style="margin-top:14px">整理成行程</button>
-<p class="mute sm" style="margin-top:12px">${WEB?PICNOTE+'<br>按「開始說」沒反應時，點一下文字框，再按鍵盤上的麥克風說也可以。':'點一下文字框，按鍵盤上的麥克風就能用說的。'}</p></div>`);
+<p class="mute sm" style="margin-top:12px">${IOS||!WEB?'用說的：點一下文字框，再按鍵盤上的麥克風，通常在右下角。':'按「開始說」沒反應時，點一下文字框，再按鍵盤上的麥克風說也可以。'}${WEB?'<br>'+PICNOTE:''}</p></div>`);
   const x=$('#sx'),sync=textBox(sayer,v=>{smartText=v}),go=$('#sg');
   go.onclick=async()=>{stopRec();smartText=x.value;if(!smartText.trim()){x.focus();return sayer('先說一段、選截圖，或在這裡打字。',1)}go.disabled=true;try{await smartGo(sayer)}finally{go.disabled=false}};
   if($('#si'))$('#si').onchange=e=>{const F=[...e.target.files];e.target.value='';if(F.length)readShots(F,x,sayer,sync,'整理成行程')};
-  if($('#sm'))$('#sm').onclick=()=>rec?stopRec():listen(x,sayer,sync)}
+  if($('#sm'))$('#sm').onclick=()=>IOS?byKeyboard(x,sayer,sync):rec?stopRec():listen(x,sayer,sync)}
 
 /* ── 語音 ── */
+/* iPhone 的網頁語音辨識會整個卡住（WebKit 321436、225298），主畫面 App 尤其嚴重，所以不呼叫它，改用鍵盤內建的麥克風。
+   focus 一定要在點按的當下呼叫，鍵盤才會跳出來 */
+function byKeyboard(x,say,sync){const v=x.value.trimEnd();x.value=v?v+'\n':'';sync();x.placeholder='按鍵盤上的麥克風開始說，例如：第一天早上十點去赤崁樓，下午三點到五點安平古堡';x.focus();x.setSelectionRange(x.value.length,x.value.length);x.scrollTop=x.scrollHeight;
+  say('鍵盤出來後，按鍵盤上的麥克風（通常在右下角）就可以說。說完按「整理成行程」。')}
 function listen(x,say,sync){const btn=$('#sm'),android=/Android/.test(navigator.userAgent);let base=x.value.trim();if(base)base+='\n';
   const ui=on=>{if(!btn.isConnected)return;btn.setAttribute('aria-pressed',on);btn.querySelector('span').textContent=on?'說完了':'開始說'};
-  const start=()=>{const r=new SR();rec=r;r.lang='zh-TW';r.interimResults=true;r.continuous=!android;let got='';
-    r.onstart=()=>{ui(true);say('正在聽，例如「第一天早上十點去赤崁樓」。')};
+  const start=()=>{const r=new SR();rec=r;
+    // 叫了沒反應就放掉，不要一直卡在這裡
+    const dog=setTimeout(()=>{if(rec!==r)return;rec=null;try{r.abort()}catch{}ui(false);say('語音沒有反應。請點文字框，改按鍵盤上的麥克風來說。',1);x.focus()},5000);r.lang='zh-TW';r.interimResults=true;r.continuous=!android;let got='';
+    r.onstart=()=>{clearTimeout(dog);if(rec!==r)return;ui(true);say('正在聽，例如「第一天早上十點去赤崁樓」。')};
     r.onresult=e=>{if(!x.isConnected)return;let s='';for(let i=0;i<e.results.length;i++)s+=e.results[i][0].transcript+(e.results[i].isFinal?'，':'');got=s;x.value=base+s;sync()};
-    r.onerror=e=>{if(e.error==='aborted')return;const again=e.error==='no-speech';rec=null;ui(false);
+    r.onerror=e=>{clearTimeout(dog);if(e.error==='aborted'||rec!==r)return;const again=e.error==='no-speech';rec=null;ui(false);
       if(again)return say('沒有聽到聲音，再按一次試試。',1);
       say(e.error==='not-allowed'?'沒有麥克風權限。可以點文字框，改按鍵盤上的麥克風來說。':'這裡用不了語音按鈕。請點文字框，改按鍵盤上的麥克風來說。',1);x.focus()};
     // Android 說完一句會自己停，還在聽就接著開始下一句
-    r.onend=()=>{if(got)base=x.value.replace(/，?$/,'，');if(rec===r&&android){try{start();return}catch{}}if(rec===r)rec=null;ui(false);if(!x.isConnected)return;const v=x.value;toTrad(v).then(t=>{if(t!==v&&x.value===v){x.value=t;sync()}});if(v.trim()&&!$('#st').style.color)say('說完了。確認文字沒問題，就按「整理成行程」。')};
+    r.onend=()=>{clearTimeout(dog);if(got)base=x.value.replace(/，?$/,'，');if(rec===r&&android){try{start();return}catch{}}if(rec===r)rec=null;ui(false);if(!x.isConnected)return;const v=x.value;toTrad(v).then(t=>{if(t!==v&&x.value===v){x.value=t;sync()}});if(v.trim()&&!$('#st').style.color)say('說完了。確認文字沒問題，就按「整理成行程」。')};
     r.start()};
   try{start()}catch{rec=null;say('這裡用不了語音按鈕。請點文字框，改按鍵盤上的麥克風來說。',1);x.focus()}}
 
@@ -57,12 +65,16 @@ async function readShots(F,x,say,sync,next){stopRec();const go=$('#sg'),inp=$('#
   if(!x.isConnected)return;if(bad===F.length)return say('這張圖讀不出來。請確認網路後再試，或在相簿長按圖片上的文字複製，再貼到文字框。',1);
   if(!out.length)return say('圖片裡沒有讀到文字，換一張清楚一點的試試。',1);
   const old=x.value.trim(),add=[...new Set(out)].filter(t=>!old.includes(t));if(!add.length)return say('這張截圖剛才讀過了，文字就在下面。');
-  x.value=[old,...add].filter(Boolean).join('\n');sync();x.scrollTop=old?x.scrollHeight:0;
+  x.value=[old,...add].filter(Boolean).join('\n');sync();
+  // iPhone 有時不會重畫剛放進去的文字，前幾行會空白，藏起來再顯示就會重畫
+  requestAnimationFrame(()=>{x.style.display='none';void x.offsetHeight;x.style.display='';x.scrollTop=old?x.scrollHeight:0});
   say(`讀到 ${add.join('\n').split('\n').length} 行文字${bad?`，有 ${bad} 張讀不出來`:''}。有錯字可以直接改，沒問題就按「${next}」。要再加其他截圖也可以。`)}
 /* 拿掉截圖裡的直線、圖示、農曆和多餘空白，一行一件事；後面是常見的看錯字 */
 const MISREAD=[[/[董芊芋薑]母[鴨鳴罩鳶四]/g,'薑母鴨'],[/蚵仔[前好]/g,'蚵仔煎'],[/([照名圖影])乒/g,'$1片'],[/([\d一二兩三四五六七八九十幾])仿/g,'$1份']];
+/* 行事曆畫面上的按鈕和欄位名稱 */
+const UIWORD=new Set('全天 開始 結束 通知 提醒 標籤 重複 行事曆 日曆 受邀者 參與者 網址 備註 附件 附加檔案 取消 完成 儲存 編輯 加入 新增 刪除 返回 更多 位置 位置或視訊通話 視訊通話 新增視訊通話 旅程時間 交通時間 無 永不 私人 公開 顏色 分享 刪除行程 刪除活動 新增行程 編輯行程'.split(' '));
 const tidy=t=>MISREAD.reduce((s,[a,b])=>s.replace(a,b),t.split('\n').map(l=>l.replace(/[\t　|｜¦│]/g,'   ').replace(/([\u3040-\u9fff）、，。：]) {1,2}(?=[\u3040-\u9fff（、，。：])/g,'$1').replace(/ ["'“”‘’•·*]+(?= )/g,' ').replace(/\s+/g,' ').replace(/(\d) ?[:：] ?(\d)/g,'$1:$2').replace(/([\u3400-\u9fff]) ?[:：] ?(?=[\u3400-\u9fff])/g,'$1：')
-    .replace(/^[^\p{L}\p{N}（(「『【#+]+/u,'').replace(/^全天(?=[^\s候])/,'全天 ').replace(/(?: +[^\p{L}\p{N}\s]+)+$/u,'').trim()).filter(l=>!/^農曆/.test(l)&&l.replace(/[^\p{L}\p{N}]/gu,'').length>1).join('\n'));
+    .replace(/^[^\p{L}\p{N}（(「『【#+]+/u,'').replace(/^全天(?=[^\s候])/,'全天 ').replace(/(?: +[^\p{L}\p{N}\s]+)+$/u,'').trim()).filter(l=>!/^農曆|^全天? ?[【\[（(]|:\/\//.test(l)&&!UIWORD.has(l.replace(/ /g,''))&&!l.split(' ').every(w=>UIWORD.has(w))&&l.replace(/[^\p{L}\p{N}]/gu,'').length>1).join('\n'));
 /* 時間在左、地點在右的版面會被拆成兩塊，依高度排回同一行 */
 function byRow(L){const A=L.map(l=>({t:l.text.trim(),x:l.bbox.x0,y:(l.bbox.y0+l.bbox.y1)/2,h:l.bbox.y1-l.bbox.y0})).filter(l=>l.t).sort((a,b)=>a.y-b.y),R=[];
   for(const l of A){const r=R.at(-1);if(r&&Math.abs(l.y-r.y)<Math.min(l.h,r.h)*.55)r.a.push(l);else R.push({y:l.y,h:l.h,a:[l]})}

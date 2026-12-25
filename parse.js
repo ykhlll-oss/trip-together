@@ -20,7 +20,14 @@ const DLEN={a:90,f:60,c:60,s:90,h:30,t:60,o:60};
 
 /* ctx：{start:'2026-12-28',days:2,day:0,today:'2026-12-25'}；start 可以沒有（還沒建立行程）。
    回傳 items：day 是第幾天，或 date 是還沒對到行程的日期 */
-function parsePlan(text,ctx){
+/* 行事曆的活動頁是名稱在上、日期時間在下，換成「日期 時間 名稱」再拆 */
+function eventCard(text){const L=text.split('\n').map(l=>l.trim()).filter(Boolean),Z=L.map(simp),left=z=>z.replace(DAY(),'').replace(TIME(),'').replace(/开始|结束|全天|[^\p{L}]|年/gu,'');
+  const pure=Z.map(z=>[...z.matchAll(DAY())].some(m=>m.groups.mo)&&!left(z)),p=pure.indexOf(true),e=pure.lastIndexOf(true);
+  if(p<1||p>3||pure.slice(p,e).includes(false)||Z.some((z,i)=>!pure[i]&&TIME().test(z)))return text;
+  const D=Z.slice(p,e+1).join(' '),tm=[...D.matchAll(TIME())].map(m=>m[0].trim());if(!tm.length&&e<L.length-1)return text;
+  const d=[...D.matchAll(DAY())].find(m=>m.groups.mo)[0].trim();
+  return[`${d} ${tm.slice(0,2).join('-')} ${L[0]}`,...L.slice(1,p),...L.slice(e+1)].join('\n')}
+function parsePlan(text,ctx){text=text.replace(/https?:\/\/\S+/g,' ');text=eventCard(text);
   const today=new Date(ctx.today+'T00:00:00'),plus=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
   // 截圖辨識常見的錯字與多餘空白
   text=text.replace(/\r/g,'').replace(/^(\s*)((?!202\d)(?:[01]\d|2[0-3]))([0-5]\d)(?=\s|-|~|$)/gm,'$1$2:$3').replace(/(\d)\s*[：:]\s*(\d)/g,'$1:$2').replace(/([01]?\d|2[0-4]):([Oo０]{2}|[Oo]\d|\d[Oo])/g,m=>m.replace(/[Oo０]/g,'0'));

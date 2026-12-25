@@ -170,6 +170,6 @@ dialog h2:focus{outline:none}
 .svbar{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;margin:10px 0 4px;padding:8px 14px;border-radius:14px;background:var(--soft);font-weight:600;text-align:left}.svbar svg:first-child{color:var(--hot);fill:currentColor}
 .svl{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}.svl li{background:var(--soft);border-radius:16px;padding:12px 14px}
 .svl .btn{background:var(--card)}.svl .btn.main{background:var(--sea)}
-#sc[hidden],.rv [hidden]{display:none}#sx{line-height:1.7;resize:none}
+#sc[hidden]{display:block;visibility:hidden}.rv [hidden]{display:none}#sx{line-height:1.7;resize:none}
 .rest{margin-top:12px;background:none;border:1.5px dashed var(--line);border-radius:14px;padding:4px 14px}.rest summary{min-height:44px;font-size:15px}.rest ul{margin:6px 0 10px;padding-left:20px}
 select.need{border-color:var(--hot)}

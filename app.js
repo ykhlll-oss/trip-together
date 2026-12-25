@@ -277,8 +277,9 @@ function confirmDlg(h,p,b,f){openDlg(`<div class="in"><h2>${h}</h2><p style="mar
 /* ── 安裝到手機（只有架在網站上的版本）── */
 let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e});
 const APP=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent);
 const instBtn=c=>WEB&&!APP?`<button class="btn ${c}" data-a="install">${ic('down')}裝到手機</button>`:'';
-function installDlg(){if(inst){inst.prompt();inst=null;return}const ios=/iPhone|iPad/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent);
+function installDlg(){if(inst){inst.prompt();inst=null;return}const ios=IOS;
   const a='<h3 style="margin-top:16px">iPhone、iPad</h3><ol><li>用 Safari 打開這個網址。</li><li>按「分享」按鈕，往下找「加入主畫面」。</li><li>按「加入」，主畫面就會出現「揪團走」。</li></ol><p class="mute sm">裝好之後，在 App 裡按「匯入」，貼上朋友給你的同一個連結，行程就會進來。</p>',b='<h3 style="margin-top:16px">Android</h3><ol><li>用 Chrome 打開這個網址。</li><li>按右上角選單，選「安裝應用程式」或「加到主畫面」。</li></ol>';
   openDlg(`<div class="in"><div class="hd"><h2>裝到手機</h2>${X}</div>${ios?a+b:b+a}<button class="btn full" id="iu">複製網址給親友</button></div>`);$('#iu').onclick=()=>copy(location.origin+location.pathname,'已複製網址')}
 /* ── 動作 ── */

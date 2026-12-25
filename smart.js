@@ -95,9 +95,39 @@ function byRow(L){const A=L.map(l=>({t:l.text.trim(),x:l.bbox.x0,y:(l.bbox.y0+l.
 
 /* ── 整理 ── */
 const guessCity=s=>{const z=simp(s);let best=null;for(const c of IDX.cities)for(const n of c.zh.split(/[・（）]/)){const k=simp(n).replace(/[市县]$/,'').replace(/^本岛$/,'');if(k.length<2)continue;const i=z.indexOf(k);if(i>=0&&(!best||i<best.i))best={i,id:c.id}}return best?.id||''};
-const CITYZ=()=>IDX.cities.flatMap(c=>c.zh.split(/[・（）]/)).map(z=>pkey(z).replace(/[市县]$/,'')).filter(z=>z.length>1);
+/* 精選景點以外，常被說到的商圈、地區和機場 */
+const AREAS={'tw-taipei':'西門町 永康街 信義區 大稻埕 寧夏夜市 饒河夜市 通化夜市 臨江街夜市 師大夜市 公館夜市 天母 貓空 象山 北投 木柵動物園 台北小巨蛋 台北大巨蛋 國父紀念館 四四南村 行天宮','tw-newtaipei':'九份 十分瀑布 十分老街 淡水 野柳 平溪 烏來 鶯歌 三峽 猴硐 八里 金瓜石 福隆 深坑 瑞芳 板橋','tw-keelung':'廟口夜市 潮境公園 正濱漁港','tw-taoyuan':'大溪老街 拉拉山 華泰名品城 石門水庫','tw-hsinchuc':'內灣 北埔 司馬庫斯 尖石','tw-miaoli':'南庄 三義 大湖草莓 泰安溫泉 通霄 苑裡','tw-taichung':'逢甲 一中街 勤美 草悟道 高美濕地 彩虹眷村 審計新村 宮原眼科 台中歌劇院 武陵農場 谷關 第二市場 第四信用合作社','tw-changhua':'鹿港 八卦山','tw-nantou':'日月潭 清境 九族 溪頭 集集 埔里 合歡山 杉林溪 武嶺','tw-yunlin':'北港 西螺 虎尾 斗六 古坑 劍湖山','tw-chiayic':'阿里山 奮起湖','tw-tainan':'安平 神農街 國華街 大東夜市 武聖夜市 四草 七股 關子嶺 烏山頭水庫 井仔腳 藍晒圖','tw-kaohsiung':'駁二 旗津 新堀江 美濃 西子灣 愛河 夢時代 衛武營 佛光山 瑞豐夜市 六合夜市','tw-pingtung':'墾丁 恆春 小琉球 東港 海生館 鵝鑾鼻 後壁湖','tw-yilan':'礁溪 羅東 幾米公園 傳藝中心 太平山 龜山島 頭城 外澳 五峰旗 冬山河 南方澳','tw-hualien':'太魯閣 七星潭 清水斷崖 東大門夜市 鯉魚潭 瑞穗 六十石山 赤科山','tw-taitung':'三仙台 伯朗大道 池上 鹿野 鐵花村 知本 都蘭','tw-penghu':'吉貝 七美 雙心石滬','tw-matsu':'南竿 北竿 東引 芹壁',
+tokyo:'新宿 澀谷 池袋 原宿 銀座 淺草 上野 秋葉原 六本木 台場 表參道 築地 晴空塔 迪士尼 迪士尼樂園 迪士尼海洋 豐洲 teamlab 吉祥寺 下北澤 中目黑 成田機場 羽田機場',osaka:'道頓堀 心齋橋 難波 梅田 天王寺 黑門市場 環球影城 通天閣 關西機場 臨空城',kyoto:'祇園 嵐山 伏見稻荷 河原町 二年坂 三年坂 宇治 哲學之道 貴船 渡月橋',kobe:'三宮 有馬溫泉 六甲山',sapporo:'狸小路 薄野 新千歲機場',naha:'國際通 美國村 美麗海水族館 古宇利島 瀨長島 那霸機場',fukuoka:'博多 太宰府 中洲 福岡機場',nagoya:'大須 中部機場 中部國際機場',seoul:'弘大 江南 梨泰院 東大門 聖水洞 汝矣島 南怡島 漢江 仁川機場 金浦機場',busan:'海雲台 甘川洞 南浦洞 金海機場',bangkok:'暹羅 洽圖洽 水門市場 喬德夜市 美功鐵道市場 丹嫩莎朵 蘇凡納布機場 廊曼機場',chiangmai:'尼曼',hcmc:'范五老街',hongkong:'尖沙咀 旺角 銅鑼灣 中環 蘭桂坊 大嶼山 維多利亞港 香港機場',macau:'大三巴',singapore:'烏節路 克拉碼頭 樟宜機場',kl:'雙子星',bali:'烏布 庫塔 水明漾 金巴蘭'};
+/* 同一個地方的其他叫法 */
+const CALLED={kk:'沙巴 亞庇',bali:'巴里島 巴厘島',cebu:'宿務',jeju:'濟州',phuket:'普吉',samui:'蘇美',boracay:'長灘',luangprabang:'琅勃拉邦',siemreap:'吳哥窟',hcmc:'西貢',pattaya:'芭提雅 帕塔雅'};
+/* 字一樣，但不是在說那個城市：會安排、高山茶、大城市 */
+const NOTCITY={会安:/^[排静全]/,高山:/^[茶症青族植火杜]/,大城:/^[市堡]/,长滩:/^[路街]/};
+/* 大家習慣的簡稱 → 精選景點的正式名稱 */
+const NICK={傳藝中心:'傳統藝術中心',傳藝:'傳統藝術中心',海生館:'國立海洋生物博物館',科博館:'國立自然科學博物館',國美館:'臺灣美術館',故宮:'國立故宮博物院',故宮博物院:'國立故宮博物院',101:'台北101','101大樓':'台北101',台中歌劇院:'臺中國家歌劇院',歌劇院:'臺中國家歌劇院',木柵動物園:'臺北市立動物園',台北動物園:'臺北市立動物園',駁二:'駁二藝術特區',饒河夜市:'饒河街夜市',奇美:'奇美博物館',佛陀紀念館:'佛光山佛陀紀念館',九族:'九族文化村',清境:'清境農場',溪頭:'溪頭自然教育園區',宮原:'宮原眼科',華山文創:'華山1914文創園區',松菸:'松山文創園區',廟口夜市:'基隆廟口夜市',環球:'日本環球影城',USJ:'日本環球影城',金閣:'金閣寺',南山塔:'N首爾塔',洽圖洽:'恰圖恰週末市集',金沙酒店:'濱海灣金沙',迪士尼樂園:'東京迪士尼樂園',迪士尼海洋:'東京迪士尼海洋',合掌村:'白川鄉合掌村',華山文創園區:'華山1914文創園區',華山1914:'華山1914文創園區',天文館:'臺北市立天文科學教育館',北投圖書館:'臺北市立圖書館北投分館',兒童新樂園:'臺北市立兒童新樂園',臨江街夜市:'臨江街觀光夜市',通化夜市:'臨江街觀光夜市',通化街夜市:'臨江街觀光夜市',海科館:'國立海洋科技博物館',羅東林場:'羅東林業文化園區',夢時代:'夢時代購物中心',向山遊客中心:'向山行政暨遊客中心',五峰旗瀑布:'五峰旗風景區',池上大坡池:'大坡池',古坑華山:'華山咖啡大街',小瑞士花園:'清境小瑞士花園',紅毛城:'淡水紅毛城',一中街:'一中街商圈',剝皮寮:'剝皮寮歷史街區',水晶教堂:'北門水晶教堂',北門水晶教堂:'水晶教堂',台南美術館:'臺南市美術館2館',南美館:'臺南市美術館2館',原宿:'原宿竹下通',上野公園:'上野恩賜公園',築地市場:'築地場外市場',teamLab:'teamLab Borderless',伏見稻荷:'伏見稻荷大社',別府地獄:'別府海地獄',別府地獄巡禮:'別府海地獄',地獄巡禮:'別府海地獄',美瑛青池:'白金青池',青池:'白金青池',函館夜景:'函館山',杯麵博物館:'合味道紀念館',嚴島神社:'嚴島神社',松島纜車:'松島海上纜車',海雲台膠囊列車:'海雲台藍線公園',膠囊列車:'海雲台藍線公園',洽圖洽週末市集:'恰圖恰週末市集',雙龍寺:'素帖寺',澳門塔:'澳門旅遊塔',倫敦人:'澳門倫敦人',巴黎人:'澳門巴黎人',新葡京:'新葡京酒店',漢市場:'韓市場',胡志明陵:'胡志明紀念堂',粉紅教堂:'峴港大教堂（粉紅教堂）',佛手橋:'黃金佛手橋',牧志公設市場:'第一牧志公設市場',沖繩水族館:'美麗海水族館',臨空城:'臨空城 Outlet',御殿場:'御殿場 Outlet',哈利波特影城:'東京哈利波特影城',迪士尼:'東京迪士尼樂園',陽明山:'陽明山國家公園',大坑步道:'大坑風景區',金車咖啡:'金車伯朗咖啡城堡',伯朗咖啡城堡:'金車伯朗咖啡城堡',白廟:'清萊白廟',藝術村:'清邁藝術村（Baan Kang Wat）',大象保護區:'大象自然公園',中國城:'曼谷中國城',金巴蘭:'金巴蘭海灘',樂高樂園:'名古屋樂高樂園',五六島:'五六島天空步道',西貢:'西貢市中心',鐵道市場:'美功鐵道市場',星空圖書館:'星空圖書館',柳川遊船:'柳川',中洲屋台:'中洲屋台街',川越:'川越小江戶',UNIVERSALSTUDIOSJAPAN:'日本環球影城',DOTONBORI:'道頓堀',知念岬:'知念岬公園'};
+let HINTS=null;const hints=()=>HINTS??=(()=>{const E=(o,f)=>Object.entries(o).flatMap(([id,s])=>s.split(' ').map(n=>({id,k:f(n)})));return{
+  spot:[...IDX.cities.flatMap(c=>c.pick.flatMap(p=>[p[0],p[1]]).map(n=>({id:c.id,k:pkey(n)}))),...E(AREAS,pkey),...Object.entries(NICK).map(([k,v])=>({k:pkey(k),id:picks().find(p=>p.n===v)?.city}))].filter(h=>h.id&&h.k.length>1),
+  name:[...IDX.cities.flatMap(c=>c.zh.split(/[・（）]/).map(n=>({id:c.id,k:simp(n).replace(/[市县]$/,'')}))),...E(CALLED,simp)].filter(h=>h.k.length>1&&h.k!=='本岛')}})();
+/* 每個城市有多像這段話要去的地方。認得的景點最可靠；「從台北出發」「搭高鐵回台北」「桃園機場」是路過，不算 */
+function cityVotes(names,txt){const V={},add=(id,w)=>{V[id]=(V[id]||0)+w},z=simp(txt),H=hints();
+  for(const{id,k}of H.name)for(let i=z.indexOf(k);i>=0;i=z.indexOf(k,i+k.length)){const a=z.slice(Math.max(0,i-3),i),b=z.slice(i+k.length,i+k.length+8);if(NOTCITY[k]?.test(b))continue;
+    if(/(?:回|回到|回去|返回|从|由|自)$/.test(a)||/^(?:市|县)?(?:的?家|出发|(?:火|高铁)?车站|高铁站|转运站|[\u4e00-\u9fff]{0,4}机场|集合|上车|搭|坐|开车|\s*[(（][a-z]{3})/.test(b))continue;
+    add(id,/(?:去|到|在|飞|玩|游|逛|住|往|抵达)$/.test(a)||/^(?:市|县)?(?:[\d一二三四五六七八九十两]+[天日夜]|玩|旅|之旅|自由行|行程|行|游)/.test(b)?4:2)}
+  for(const n of new Set(names.map(pkey))){if(n.length<2)continue;const got=new Set();for(const h of H.spot)if(h.k===n||h.k.startsWith(n)&&(n.length>2||h.k.length<6)||n.length>2&&h.k.endsWith(n)||(h.k.length>2?n.includes(h.k):n.startsWith(h.k)))got.add(h.id);for(const id of got)add(id,3/Math.sqrt(got.size))}
+  return V}
+/* 同分時台灣優先，再來是先收錄的 */
+const topCity=V=>IDX.cities.filter(c=>V[c.id]>0).sort((a,b)=>V[b.id]-V[a.id]||(b.cc==='TW')-(a.cc==='TW'))[0]?.id||'';
+/* 整趟的主要城市，和每一天在哪裡；key 是日期或第幾天 */
+const dayKey=x=>x.date||x.day||0;
+function whereTo(txt,S,towns=[],main=''){const names=L=>L.flatMap(x=>[x.n,...(x.alts||[]).map(a=>a.n)]);main||=topCity(cityVotes(names(S),txt));const D={};
+  for(const k of new Set([...S,...towns.filter(t=>!t.all)].map(dayKey))){const L=S.filter(x=>dayKey(x)===k),V=cityVotes(names(L),[...L.map(x=>x.src||''),...towns.filter(t=>!t.all&&dayKey(t)===k).map(t=>'去'+t.n)].join('，')),b=topCity(V);if(b&&V[b]>=3&&(!main||V[b]>(V[main]||0)))D[k]=b;else if(V[main]>=2)D[k]=main}
+  return{main,D}}
+/* 精選景點和城市名都沒提到時，看全台和亞洲的景點名單猜是哪裡 */
+async function cityBySpots(S){const L=(await Promise.all(['spots','asia'].map(f=>load(f).catch(()=>[])))).flat(),V={};
+  for(const n of new Set(S.flatMap(x=>[x.n,...(x.V||[])]).map(pkey))){if(n.length<2)continue;const G=new Set(L.filter(p=>zOf(p).some(z=>z===n||n.length>3&&(z.startsWith(n)||z.endsWith(n)))).map(cityAt).filter(Boolean));for(const id of G)V[id]=(V[id]||0)+1/G.size}
+  return topCity(V)}
+const CITYZ=()=>IDX.cities.flatMap(c=>c.zh.split(/[・（）]/)).map(z=>pkey(z).replace(/[市县]$/,'')).filter(z=>z.length>1&&!/^(?:富士山|吴哥窟)$/.test(z));
 /* 沒有排進去的幾行，列出來讓人知道漏了什麼；只有日期、時間或「台南兩天一夜」這種標題不算 */
-const leftover=(txt,S)=>{const K=S.flatMap(x=>[x.n,x.note,...(x.V||[])]).map(pkey).filter(k=>k.length>1),C=new RegExp(CITYZ().join('|'),'g');
+const leftover=(txt,S,H=[])=>{const K=[...S.flatMap(x=>[x.n,x.note,...(x.V||[])]),...H].map(pkey).filter(k=>k.length>1),C=new RegExp(CITYZ().join('|'),'g');
   return[...new Set(txt.split('\n').map(l=>l.trim()))].filter(l=>{const z=pkey(l);return z.length>1&&!K.some(k=>z.includes(k)||k.includes(z))&&simp(l).replace(DAY(),'').replace(TIME(),'').replace(C,'').replace(/[\d一二三四五六七八九十两]+[天日夜][游夜]?|之旅|旅行|旅游|自由行|行程/g,'').replace(/[^\p{L}]/gu,'').length>1})};
 /* 貼上的 Google 地圖連結換成店名 */
 /* 文字裡的地圖連結換成店名；讀到的地址和位置先記著，確認時直接用 */
@@ -105,14 +135,14 @@ const linkP={},zhAd=ad=>/[\u4e00-\u9fff][路街道巷村里段]/.test(ad)&&!/[a-
 async function mapLinks(txt,say){for(const u of mapUrls(txt).slice(0,5)){say('正在讀地圖連結，大約要幾秒…');const r=await readLink(u);if(!r.map||!r.map.full&&!r.map.ad&&r.map.lat==null)continue;const{p}=await linkPlace(r.map);linkP[pkey(p.n)]=p;txt=txt.replace(u,()=>`\n地點：${p.n}${zhAd(p.ad)}\n`)}return txt}
 const clockNow=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 async function smartGo(say){await lib('parse.js');const t=smartNew?null:T(),today=ds(new Date()),txt=await mapLinks(await toTrad(smartText),say),x=$('#sx');if(!x)return;if(txt!==smartText)x.value=smartText=txt;
-  const C=CITYZ(),R=parsePlan(txt,{...(t?{start:t.start,days:t.days,day}:{day:0}),today,now:clockNow(),cities:C}),seen=new Set();
+  const C=CITYZ();let R;try{R=parsePlan(txt,{...(t?{start:t.start,days:t.days,day}:{day:0}),today,now:clockNow(),cities:C,spots:[...new Set(hints().spot.map(h=>h.k))]})}catch(e){console.error(e);return say('這段整理不出來。試著分成幾行，每行寫一個時間和地點。',1)}const seen=new Set();
   // 「去京都」這種只講城市的不算一站；同樣的內容貼了兩次也只留一份
   const S=R.items.filter(x=>{const n=pkey(x.n),id=[x.date||x.day,x.a,n].join();if(x.auto&&C.includes(n.replace(/[市县]$/,''))||seen.has(id))return false;seen.add(id);return true});
   if(!S.length)return say(R.shot?'只聽到要丟截圖。請按上面的「選截圖」，或說出時間和地點。':'看不出行程。試著把時間和地點寫在一起，例如「10:00 赤崁樓」。',1);
-  const rest=[...new Set([...leftover(txt,S),...R.left])];if(t)return reviewDlg(S,null,rest);
+  const known=n=>Object.keys(cityVotes([n],'')).length>0,rest=[...new Set([...leftover(txt,S,R.heads),...R.left,...R.heads.filter(known)])];if(t)return reviewDlg(S,null,rest,[],whereTo(txt,S,R.towns,t.city).D);
   // 從主頁來的還沒有行程：用讀到的城市和日期先填好
   const D=[...new Set([...R.dates,...S.map(x=>x.date).filter(Boolean)])].sort(),n=Math.max(1,R.len||0,D.length?dayGap(D[0],D.at(-1))+1:0,...S.map(x=>(x.day??0)+1));
-  reviewDlg(S,{name:R.title,city:guessCity(R.town||'')||guessCity(txt)||cityByPick(txt),start:D[0]||plusDay(today,7),days:Math.min(60,n)},rest)}
+  const W=whereTo(txt,S,R.towns);if(!W.main){say('正在找是哪個城市…');W.main=await cityBySpots(S);if(!$('#sx'))return}reviewDlg(S,{name:R.title,city:W.main,start:D[0]||plusDay(today,7),days:Math.min(60,n)},rest,[],W.D)}
 /* 以前存下來、標題像一整句話的站：重新整理一次再換掉 */
 async function tidyTrip(){await lib('parse.js');const t=T(),B=messy(t).sort((a,b)=>a.day-b.day||mins(a.t1)-mins(b.t1));if(!B.length)return;const S=[];
   for(const d of new Set(B.map(x=>x.day))){const cut=s=>s.replace(/(?:從\s*)?(?:開始\s*)?[到至](?:這|下)?個?(?:禮拜|星期|週|周)[一二三四五六日天]/g,'').trim();
@@ -122,77 +152,111 @@ async function tidyTrip(){await lib('parse.js');const t=T(),B=messy(t).sort((a,b
 /* ── 對地圖 ── */
 const GENERIC=/^(早餐|午餐|晚餐|宵夜|下午茶|咖啡厅|咖啡|饭店|酒店|民宿|旅馆|餐厅|自由活动|休息|集合|出发|退房|入住|回家|机场|车站|高铁|火车|夜市|老街)$/;
 /* 差一個字：同音字、辨識時看錯、多一個或少一個字 */
-const near1=(a,b)=>{if(Math.min(a.length,b.length)<3||Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(i+(a.length>=b.length))===b.slice(i+(b.length>=a.length))};
+const near1=(a,b,star)=>{if(Math.min(a.length,b.length)<(star?3:4)||Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;return i>0&&a.slice(i+(a.length>=b.length))===b.slice(i+(b.length>=a.length))};
 let lastP={};
 function loadPlaces(c){if(lastP.id!==c.id){const me=lastP={id:c.id,p:places(c.lat,c.lon,c.r).then(A=>{for(const p of A)p.z=[pkey(p.n),pkey(p.alt)].filter(Boolean);return A},()=>{if(lastP===me)lastP={};return[]})}}return lastP.p}
-async function findPlace(names,c,A){A??=await loadPlaces(c);
-  const good=p=>p.star||p.x,top=L=>L.sort((a,b)=>rank(b,c.r)-rank(a,c.r))[0];
-  const Q=[...new Set(names.map(pkey))].filter(q=>q.length>1&&!GENERIC.test(q)&&!/^(搭|坐)/.test(q));
-  for(const f of[(q,z)=>z===q,(q,z,p)=>z.startsWith(q)&&(q.length>2||good(p)),(q,z,p)=>good(p)&&z.length>2&&q.startsWith(z),(q,z,p)=>good(p)&&q.length>2&&z.includes(q),(q,z,p)=>good(p)&&near1(q,z)])
-    for(const q of Q){const L=A.filter(p=>p.z.some(z=>f(q,z,p)));if(L.length)return top(L)}
+/* 名稱開頭相同，還要看後面多的字：鼎泰豐信義店可以，赤崁樓便當不行 */
+const SPOTEND=/(?:馆|楼|堡|寺|庙|宫|塔|桥|山|湖|潭|溪|瀑布|岛|湾|港|园|农场|牧场|林场|码头|古城|部落|温泉|灯塔|园区|老街|市场|夜市|商圈|广场|站|机场|步道|海滩|沙滩|教堂|神社|城|村)$/,BRANCH=/^.{0,8}(?:店|馆|门市|园区|院区|馆区|入口)$/;
+/* 台灣各縣市常有同名的廟和公園，不能只看名字就跳到別的縣市 */
+const COMMON=/(?:宫|庙|寺|市场|公园|博物馆|老街|教堂|大佛|夜市)$/;
+/* 全台觀光署景點、亞洲常用地名：名字一樣就收；只有一部分一樣，要在同縣市或附近 */
+const zOf=p=>p.z??=[pkey(p.n),pkey(p.alt)].filter(Boolean);
+async function wideSpot(Q,c,area){const S=await load(c.cc==='TW'?'spots':'asia').catch(()=>[]);S.forEach(zOf);
+  const own=p=>p.d<45||c.cc==='TW'&&p.ad.startsWith(c.zh.slice(0,2)),pickOne=L=>L.map(p=>({...p,d:dist(c.lat,c.lon,p.lat,p.lon)})).filter(p=>p.d<150);
+  for(const[f,any]of[[(q,z,p)=>z===q,1],[(q,z,p)=>p.t!=='town'&&!area(q)&&z.startsWith(q)],[(q,z,p)=>p.t!=='town'&&!area(q)&&q.length>2&&z.endsWith(q)],[(q,z,p)=>p.t!=='town'&&!area(q)&&q.length>2&&z.includes(q)]])
+    for(const q of Q){const L=pickOne(S.filter(p=>p.z.some(z=>f(q,z,p)))).filter(p=>own(p)||any&&(c.cc!=='TW'||!COMMON.test(q)));if(L.length)return L.sort((a,b)=>own(b)-own(a)||a.n.length-b.n.length||a.d-b.d)[0]}
   return null}
+const INNISH=/酒店|饭店|旅馆|旅店|民宿|会馆|山庄|行馆|hotel|hostel|villa/i;
+/* 直接寫另一個城市的名字（鎌倉、富士山、台中）：有這個地標就用地標，不然放在那個城市的中心 */
+async function cityPlace(names,c,k){if(/[fcht]/.test(k||''))return null;const bare=z=>pkey(z).replace(/[市县]$/,'');
+  for(const q of names.map(bare)){let z;const o=IDX.cities.find(x=>x.id!==c.id&&x.cc===c.cc&&(z=x.zh.split(/[・（）]/).find(z=>z&&bare(z)===q)));if(!o)continue;
+    const p=(await load(c.cc==='TW'?'spots':'asia').catch(()=>[])).find(p=>zOf(p).includes(q))||{n:z,alt:'',k:'a',t:'town',lat:o.lat,lon:o.lon,ad:(c.cc==='TW'?'':CC[o.cc]?.n||'')+o.zh.split(/[・（）]/)[0]};return{...p,d:dist(c.lat,c.lon,p.lat,p.lon)}}
+  return null}
+async function findPlace(names,c,A,k){A??=await loadPlaces(c);const all=A;if(k==='h')A=A.filter(p=>p.k==='h');
+  const towns=new Set(CITYZ()),town=q=>towns.has(q.replace(/[市县]$/,'')),cut=q=>{for(const t of towns)if(q.length-t.length>1&&q.startsWith(t))return q.slice(t.length).replace(/^[市县](?=..)/,'');return''};
+  const good=p=>p.star||p.x,top=L=>L.sort((a,b)=>rank(b,c.r)-rank(a,c.r))[0],area=q=>typeof isArea==='function'&&isArea(q);
+  const nick=q=>pkey(Object.entries(NICK).find(([k])=>pkey(k)===q)?.[1]||'');
+  const Q=[...new Set(names.map(pkey).flatMap(q=>[q,nick(q),cut(q),nick(cut(q))]))].filter(q=>q.length>1&&!GENERIC.test(q)&&!/^(搭|坐)/.test(q)&&(!town(q)||picks().some(p=>pkey(p.n)===q)));if(!Q.length)return cityPlace(names,c,k);
+  const hit=(L,F)=>{for(const f of F)for(const q of Q){const M=L.filter(p=>p.z.some(z=>f(q,z,p)));if(M.length)return top(M)}return null};let r;
+  if(r=hit(A,[(q,z,p)=>p.star&&z===q,(q,z,p)=>z===q&&(!area(q)||good(p))]))return r;
+  if(k==='h'){if(r=hit(all,[(q,z)=>z===q&&INNISH.test(q)]))return{...r,k:'h',t:'hotel'}}
+  const spot=k==='h'||c.cc==='TW'&&/[fc]/.test(k||'')?async()=>null:()=>wideSpot(Q,c,area);
+  if(r=hit(A,[(q,z,p)=>p.star&&q.length>2&&!area(q)&&(z.startsWith(q)||z.endsWith(q))]))return r;
+  if(r=await spot())return r;
+  if(r=hit(A,[(q,z,p)=>!area(q)&&(p.k!=='h'||k==='h')&&z.startsWith(q)&&(q.length>2||good(p))&&(!SPOTEND.test(q)||good(p)||BRANCH.test(z.slice(q.length))),(q,z,p)=>good(p)&&z.length>2&&q.startsWith(z),(q,z,p)=>good(p)&&q.length>2&&!area(q)&&z.includes(q),(q,z,p)=>p.k==='a'&&q.length>2&&!area(q)&&z.endsWith(q),(q,z,p)=>good(p)&&near1(q,z,p.star),(q,z)=>k==='h'&&q.length>3&&z.includes(q)]))return r;
+  // 不在這個城市的範圍裡，但名字就是某個精選景點：高美濕地、日月潭
+  if(k!=='h')for(const q of Q){if(q.length<3)continue;const L=picks().filter(p=>[p.n,p.alt].some(n=>{const z=pkey(n);return z===q||q.length>3&&(z.startsWith(q)||z.endsWith(q))})).map(p=>({...p,d:dist(c.lat,c.lon,p.lat,p.lon)})).filter(p=>p.city===c.id||p.d<150&&(!COMMON.test(q)||c.cc!=='TW'&&[p.n,p.alt].some(n=>pkey(n).startsWith(q)))).sort((a,b)=>a.d-b.d);if(L[0])return L[0]}
+  return cityPlace(names,c,k)}
 
 /* ── 確認 ── */
 const isAddr=s=>/^\S{0,14}[路街道巷]\S{0,10}\d+(號|号)?\S{0,6}$/.test((s||'').trim());
+const iso2=(s,d)=>plusDay(s,d);
 const dayGap=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
 const citySel=v=>`<option value="">選擇城市</option>${['TW',...Object.keys(CC).filter(k=>k!=='TW')].map(k=>`<optgroup label="${CC[k].n}">${IDX.cities.filter(c=>c.cc===k).map(c=>`<option value="${c.id}" ${c.id===v?'selected':''}>${esc(c.zh)}</option>`).join('')}</optgroup>`).join('')}`;
 const kindFor=(x,p)=>x.k==='f'&&p?.k==='c'?'c':x.k&&(/[tfch]/.test(x.k)||x.act||!p)?x.k:p?.k||x.k||'a';
 /* S：要確認的幾站；N：從主頁來的新行程草稿（城市、日期），已經在某一趟裡就是 null；rest：沒排進去的文字 */
-function reviewDlg(S,N,rest,swap=[]){let t=N?null:T(),cid=N?.city||'',len=N?.days,named=false;
+function reviewDlg(S,N,rest,swap=[],DC={}){let t=N?null:T(),cid=N?.city||'',len=N?.days,named=false;
   const own=N?Object.values(trips).filter(o=>!o.gone&&!isDemo(o)).sort((a,b)=>b.start.localeCompare(a.start)):[],D=S.map(x=>x.date).filter(Boolean);
   // 日期剛好落在某一趟裡，就先選那一趟
   if(D.length)t??=own.find(o=>D.every(d=>{const i=dayGap(o.start,d);return i>=0&&i<o.days}))||null;
-  const title=()=>{if(N.name)return N.name.slice(0,40);const a=md(pd(N.start)),b=md(pd(plusDay(N.start,len-1)));return cid?city(cid).zh.replace(/[市縣]$/,'')+(len>1?` ${len} 日遊`:'一日遊'):(a===b?a:a+'–'+b)+' 行程'};
+  const title=()=>{if(N.name)return N.name.slice(0,40);const a=md(pd(N.start)),b=md(pd(plusDay(N.start,len-1)));return cid?city(cid).zh.split(/[・（]/)[0].replace(/[市縣]$/,'')+(len>1?` ${len} 日遊`:'一日遊'):(a===b?a:a+'–'+b)+' 行程'};
   openDlg(`<form id="rf" novalidate><div class="hd"><h2>${swap.length?'整理成':'確認'} ${S.length} 站</h2>${X}</div><p class="mute sm" style="margin-top:6px">${swap.length?`會換掉原本標題很長的 ${swap.length} 站。時間、名稱都可以直接改。`:'時間、名稱都可以直接改，不要的取消勾選。按最下面的按鈕才會存起來。'}</p>
 ${N?`${own.length?`<label class="f">加到哪一趟<select id="ga"><option value="">建立新行程</option>${own.map(o=>`<option value="${esc(o.id)}" ${o===t?'selected':''}>${esc(o.name)}（${md(dayDate(o,0))}）</option>`).join('')}</select></label>`:''}<div id="gg"><label class="f">行程名稱<input id="gn" maxlength="40" value="${esc(title())}"></label><label class="f">城市<select id="gc" class="${cid?'':'need'}">${citySel(cid)}</select></label><div class="two"><label class="f">開始日期<input id="gs" type="date" value="${esc(N.start)}"></label><label class="f">結束日期<input id="ge" type="date" value="${plusDay(N.start,len-1)}"></label></div></div>`:''}
+<p class="sm" id="gd" style="margin-top:10px" hidden></p>
 <div class="rvs">${S.map((x,i)=>`<fieldset class="rv" data-i="${i}"><div class="row"><input type="checkbox" class="rc" checked aria-label="加入這一站"><span class="ri"></span><input class="rn grow" maxlength="80" aria-label="地點" value="${esc(x.n)}"></div><p class="sm mute rdup" hidden>這一站已經在行程裡，先不勾選。</p><div class="rt"><select class="rd" aria-label="第幾天"></select><input type="time" class="r1" aria-label="開始" value="${hm(x.a)}"><input type="time" class="r2" aria-label="結束" value="${hm(x.b)}"></div><p class="sm ro" style="color:var(--hot)" hidden></p>${x.auto||x.guess?'<p class="mute sm">沒有寫明確時間，這是先排的。</p>':''}<p class="sm rp mute"></p>${x.note?`<p class="mute sm rnote">備註：${esc(x.note)}</p>`:''}</fieldset>`).join('')}</div>
 ${rest.length?`<details class="rest"><summary>有 ${rest.length} 行沒排進去</summary><p class="mute sm">沒有看到時間，或不是地點。需要的話按「改文字」補上時間。</p><ul class="sm">${rest.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></details>`:''}
 <div class="rb"><button type="button" class="btn" id="rk">${swap.length?'取消':'改文字'}</button><button class="btn main" id="rz"></button></div></form>`);
   const F=$$('.rv'),form=$('#rf'),span=()=>$('#gs').value&&$('#ge').value?dayGap($('#gs').value,$('#ge').value)+1:0;
-  const base=()=>t||{start:$('#gs').value||N.start,days:Math.min(60,Math.max(1,span())),city:cid};
+  /* 哪幾天在別的城市。沒提到城市的那天，跟著前一天；已經排好地點的日子不動 */
+  const dcOf=b=>{const o={},own=t?.dc||{};let last='';if(!b.city)return o;for(let d=0;d<b.days;d++){const k=DC[iso2(b.start,d)]||DC[d]||'';if(k)last=k;const now=own[d]||b.city;if(t&&(own[d]||live(t.items).some(x=>x.day===d&&x.lat!=null&&!swap.includes(x.id))||!S.some((x,i)=>+$('.rd',F[i]).value===d)))continue;if(last&&last!==now)o[d]=last}return o};
+  const base=()=>{const b=t||{start:$('#gs').value||N.start,days:Math.min(60,Math.max(1,span())),city:cid};return{start:b.start,days:b.days,city:b.city,dc:{...t?.dc,...extra}}};let extra={};
+  const towns=()=>{const b=base();extra=dcOf(b);const G={};for(const d in extra)(G[extra[d]]??=[]).push(+d+1);const e=$('#gd');e.hidden=!Object.keys(G).length;e.innerHTML=ic('near')+Object.entries(G).map(([id,L])=>`第 ${L.join('、')} 天在${esc(city(id).zh)}`).join('，')+'，會用那裡的地圖對店家。'};
   const seen=i=>{const x=S[i],el=F[i],v=look({n:$('.rn',el).value,k:kindFor(x,x.p),t1:$('.r1',el).value,note:x.note,alts:x.alts,lat:x.p?.lat});$('.ri',el).innerHTML=icoOf(v)+(v.l?`<span class="vh">${v.l}</span>`:'');return v};
   /* 已經在行程裡的先不勾，免得同一張截圖加兩次 */
   const dup=i=>{const el=F[i],n=pkey($('.rn',el).value),d=+$('.rd',el).value,hit=!!t&&live(t.items).some(k=>!swap.includes(k.id)&&k.day===d&&pkey(k.n)===n),w=$('.rdup',el),c=$('.rc',el);if(w.hidden!==hit)return;w.hidden=!hit;c.checked=!hit;el.classList.toggle('no',hit)};
   const days=()=>{const b=base();F.forEach((el,i)=>{const x=S[i],d=x.pick??(x.date?dayGap(b.start,x.date):x.day??0),v=Math.min(b.days-1,Math.max(0,d)),o=$('.ro',el);
       $('.rd',el).innerHTML=Array.from({length:b.days},(_,k)=>`<option value="${k}" ${k===v?'selected':''}>第${k+1}天 ${md(dayDate(b,k))}</option>`).join('');
       o.hidden=d===v;o.textContent=d===v?'':`${x.date?md(pd(x.date)):`第 ${d+1} 天`}不在這趟行程的日期裡，先放在 ${md(dayDate(b,v))}。`;dup(i)})};
-  const locate=async i=>{const x=S[i],el=F[i],b=base(),id=b.dc?.[+$('.rd',el).value]||b.city,n=x.seq=(x.seq||0)+1,o=$('.rp',el),nt=$('.rnote',el),inp=$('.rn',el);
+  const locate=async(i,other)=>{const x=S[i],el=F[i],b=base(),id=other||b.dc?.[+$('.rd',el).value]||b.city,n=x.seq=(x.seq||0)+1,o=$('.rp',el),nt=$('.rnote',el),inp=$('.rn',el);
     const none=m=>{x.p=null;if(nt)nt.hidden=false;o.className='sm rp mute';o.textContent=m;seen(i);dup(i)};if(x.p&&inp.value===x.p.n)inp.value=x.n;x.p=null;
-    const v=seen(i),w=v.l?v.l+'，':'';if(v.pick)return none(w+'還沒決定去哪個，加入後再選。');if(v.tbd)return none('還沒選餐廳，加入後可以挑附近的，或用截圖帶入。');if(v.q)return none(`${w}還沒選${v.l?'店家':'地點'}，加入後可以再挑。`);if(!v.to)return none('');
+    const v=seen(i),w=v.l?v.l+'，':'';if(v.pick)return none(w+'還沒決定去哪個，加入後再選。');if(v.tbd)return none('還沒選餐廳，加入後可以挑附近的，或用截圖帶入。');if(v.q)return none(`${w}還沒選${v.l?'店家':v.q==='住宿'?'住哪一家':'地點'}，加入後可以再挑。`);if(!v.to||x.k==='t'&&/→/.test(x.n))return none('');
     if(!id)return none('選了城市，才能對到地圖上的店家。');o.className='sm rp mute';o.textContent='正在對地圖…';
-    const c=city(id),p=linkP[pkey(x.n)]||(x.ad?(await linkPlace({full:x.n,ad:x.ad},c)).p:await findPlace([...new Set([v.to,x.n,...(x.V||[])])],c));if(!el.isConnected||x.seq!==n)return;if(!p)return none('沒有對到收錄的地點，會用名稱開 Google 地圖。');
-    x.p=p;inp.value=p.n;if(nt)nt.hidden=isAddr(x.note);const v2=seen(i);o.className='sm rp';o.innerHTML=`${ic('near')}<span class="grow">${v2.l?v2.l+'・':''}${esc(p.ad||c.zh)}・${esc(tname(p.t,p.k))}</span><button type="button" class="ru">不是這裡</button>`;
+    const c=city(id),p=linkP[pkey(x.n)]||(x.ad?(await linkPlace({full:x.n,ad:x.ad},c)).p:await findPlace([...new Set([v.to,x.n,...(x.V||[])])],c,null,kindFor(x)));if(!el.isConnected||x.seq!==n)return;x.miss='';if(!p){if(!other&&x.k!=='t')x.miss=id;return none(x.k==='t'?'':'沒有對到收錄的地點，會用名稱開 Google 地圖。')}
+    // 「返回福岡」對到福岡：位置用福岡的，標題照原本寫的
+    x.p=p.t==='town'&&pkey(x.n)!==pkey(p.n)&&pkey(x.n).includes(pkey(p.n).replace(/[市县]$/,''))?{...p,n:x.n}:p;inp.value=x.p.n;if(nt)nt.hidden=isAddr(x.note);const v2=seen(i);o.className='sm rp';o.innerHTML=`${ic('near')}<span class="grow">${v2.l?v2.l+'・':''}${esc(p.ad||c.zh)}・${esc(tname(p.t,p.k))}</span><button type="button" class="ru">不是這裡</button>`;
     $('.ru',o).onclick=()=>{x.seq++;inp.value=x.n;none('已取消，會用名稱開 Google 地圖。')};dup(i)};
-  const all=()=>{$('#rz').textContent=swap.length?'換成這樣':t?'加入行程':'建立行程並加入';if(N)$('#gg').hidden=!!t;days();F.forEach((_,i)=>locate(i))};
+  const all=()=>{$('#rz').textContent=swap.length?'換成這樣':t?'加入行程':'建立行程並加入';if(N)$('#gg').hidden=!!t;days();towns();Promise.all(F.map((_,i)=>locate(i))).then(again)};
+  /* 沒對到的，到同一天其他站所在的縣市再找一次：早上在台中、下午到日月潭 */
+  const again=()=>F.forEach((el,i)=>{const x=S[i];if(!x.miss||!el.isConnected)return;const d=$('.rd',el).value,o=S.map((y,j)=>y.p?.lat!=null&&$('.rd',F[j]).value===d&&cityAt(y.p)).find(id=>id&&id!==x.miss);if(o)locate(i,o)});
   F.forEach((el,i)=>{$('.rc',el).onchange=e=>el.classList.toggle('no',!e.target.checked);
     $('.rn',el).onchange=e=>{const v=e.target.value.trim();S[i].p=null;if(!v)return;S[i].n=v;S[i].V=[];S[i].alts=null;S[i].act=false;locate(i)};$('.r1',el).onchange=()=>seen(i);
-    $('.rd',el).onchange=e=>{S[i].pick=+e.target.value;$('.ro',el).hidden=true;if(t?.dc&&Object.keys(t.dc).length)locate(i);else dup(i)}});
+    $('.rd',el).onchange=e=>{S[i].pick=+e.target.value;$('.ro',el).hidden=true;const was=JSON.stringify(extra);towns();if(Object.keys(base().dc).length||JSON.stringify(extra)!==was)F.forEach((_,j)=>{if(j===i||JSON.stringify(extra)!==was)locate(j)});else dup(i)}});
   if(N){const auto=()=>{if(!named){N.start=$('#gs').value||N.start;$('#gn').value=title()}};$('#gn').oninput=()=>{named=true};
     if($('#ga'))$('#ga').onchange=e=>{t=trips[e.target.value]||null;S.forEach(x=>{x.pick=null});all()};
-    $('#gc').onchange=e=>{cid=e.target.value;e.target.className=cid?'':'need';auto();F.forEach((_,i)=>locate(i))};
-    $('#gs').onchange=()=>{if($('#gs').value)$('#ge').value=plusDay($('#gs').value,len-1);auto();days()};
-    $('#ge').onchange=()=>{const d=span();if(d>0&&d<=60)len=d;auto();days()}}
+    $('#gc').onchange=e=>{cid=e.target.value;e.target.className=cid?'':'need';auto();towns();F.forEach((_,i)=>locate(i))};
+    // 文字裡寫了頭尾兩個日期，改開始日期時就不動結束日期
+    pairDates($('#gs'),$('#ge'),new Set(D).size>1,()=>{const d=span();if(d>0&&d<=60)len=d;auto();days();towns()})}
   $('#rk').onclick=()=>swap.length?closeDlg():smartDlg(smartNew);
   form.onsubmit=e=>{e.preventDefault();const stop=(el,m)=>{el.focus();toast(m)},out=[];
     if(!t){if(!cid)return stop($('#gc'),'請先選城市');if(!$('#gn').value.trim())return stop($('#gn'),'請填行程名稱');const d=span();if(d<1)return stop($('#ge'),'結束日期要在開始日期之後');if(d>60)return stop($('#ge'),'一趟最多 60 天')}
     for(const[i,el]of F.entries()){if(!$('.rc',el).checked)continue;const n=$('.rn',el).value.trim(),a=$('.r1',el).value,b=$('.r2',el).value;if(!n)return stop($('.rn',el),'有一站沒有名稱');if(!a||!b)return stop($(a?'.r2':'.r1',el),`「${n}」的時間沒有填`);if(badEnd(mins(a),mins(b),S[i].k))return stop($('.r2',el),`「${n}」的結束時間要晚於開始時間`);
-      const x=S[i],p=x.p&&x.p.n===n?x.p:null;out.push({n,day:+$('.rd',el).value,t1:a,t2:b,k:kindFor(x,p),bk:x.bk||'',meet:'',note:(p&&isAddr(x.note)?'':x.note||'').slice(0,400),...(p?{...(p.lat!=null?{lat:p.lat,lon:p.lon}:{}),ad:p.ad||'',ph:p.ph||'',web:p.web||''}:{}),...(x.ad&&!p?{ad:x.ad}:{}),...(x.alts?{alts:x.alts}:{})})}
+      const x=S[i],p=x.p&&x.p.n===n?x.p:null;out.push({n,day:+$('.rd',el).value,t1:a,t2:b,k:kindFor(x,p),bk:x.bk||'',meet:'',note:(p&&isAddr(x.note)?'':x.note||'').slice(0,400),...(p?{...(p.lat!=null?{lat:p.lat,lon:p.lon}:{}),ad:p.ad||'',ph:p.ph||'',web:p.web||''}:{}),...(x.ad&&!p?{ad:x.ad}:{}),...(x.nights>1?{nights:x.nights}:{}),...(x.alts?{alts:x.alts}:{})})}
     if(!out.length)return toast('至少要勾選一站');
-    const text=smartText,b=base(),made=t?null:newTrip({name:$('#gn').value.trim(),city:cid,start:b.start,days:b.days},['我']);if(t&&cur!==t.id){cur=t.id;near.at=null;near.slot=null}
+    const text=smartText,b=base(),made=t?null:newTrip({name:$('#gn').value.trim(),city:cid,start:b.start,days:b.days},['我']);const was=t&&{...t.dc};if(Object.keys(extra).length){(t||made).dc={...(t||made).dc,...extra};save(t||made)}if(t&&cur!==t.id){cur=t.id;near.at=null;near.slot=null}
     const olds=swap.map(id=>kill('items',id));out.forEach(o=>put('items',o));smartText='';day=Math.min(...out.map(o=>o.day));closeDlg();go('plan');
-    undo(made?`已建立「${made.name}」，加入 ${out.length} 站`:olds.length?'標題已整理好':`已加入 ${out.length} 站`,()=>{smartText=text;olds.forEach(o=>put('items',o));if(made){dropTrip(made.id);goHub()}else{out.forEach(o=>kill('items',o.id));render()}})};
+    undo(made?`已建立「${made.name}」，加入 ${out.length} 站`:olds.length?'標題已整理好':`已加入 ${out.length} 站`,()=>{smartText=text;if(was)t.dc=was;olds.forEach(o=>put('items',o));if(made){dropTrip(made.id);goHub()}else{out.forEach(o=>kill('items',o.id));render()}})};
   all()}
 
 /* ── 幫還沒決定的那一餐、那個活動挑一家 ── */
 function pickDlg(id){const t=T(),x=t.items.find(i=>i.id===id);if(!x)return;const v=look(x),c=cityOf(t,x.day),L=items(t,x.day).filter(y=>y===x||!nightsOf(y)),b=before(L,L.findIndex(y=>y.id===id)),at=b||c,re=v.tbd&&v.q==='餐廳'?null:wants(v.q),what=v.tbd?x.n+'吃哪一家？':v.l?`去哪一家吃${x.n.replace(/^吃/,'')}？`:v.q==='住宿'?'住哪裡？':`${x.n}要去哪裡？`;let V=[],own=null,no=0;
-  openDlg(`<div class="in"><div class="hd"><h2>${esc(what)}</h2>${X}</div><div class="search" style="margin-top:12px"><input id="kq" type="search" autocomplete="off" placeholder="店名，或貼上 Google 地圖連結" aria-label="店名，或貼上 Google 地圖連結"></div>
+  openDlg(`<div class="in"><div class="hd"><h2 class="pn">${esc(what)}</h2>${X}</div><div class="search" style="margin-top:12px"><input id="kq" type="search" autocomplete="off" placeholder="店名，或貼上 Google 地圖連結" aria-label="店名，或貼上 Google 地圖連結"></div>
 <div class="two" style="margin-top:10px">${WEB?`<label class="btn" id="sl">${ic('pic')}<span>用截圖帶入</span><input type="file" id="ki" accept="image/*" class="vh"></label>`:''}${ext(gmap((b?b.n+'附近 ':c.zh+' ')+v.q),ic('map')+'Google 地圖找')}</div>
 <p class="sm" id="ks" role="status" style="margin-top:12px"></p><ul class="pl" id="kl"></ul><p class="mute sm" style="margin-top:12px">在 Google 地圖看到喜歡的，截圖，或按「分享」複製連結，回到這裡帶入就好。</p></div>`);
   const say=(m,hot)=>{const e=$('#ks');if(e){e.textContent=m;e.style.color=hot?'var(--hot)':''}};
   const use=p=>{const old={...x},dish=v.q&&!v.tbd&&!simp(p.n).includes(simp(x.n))?x.n:'',o={...x,n:p.n,k:v.l||v.tbd?(p.k==='c'?'c':'f'):x.k==='h'?'h':x.k==='o'?'a':x.k,note:[dish,x.note].filter(Boolean).join('，').slice(0,400),ad:p.ad||'',ph:p.ph||'',web:p.web||''};if(p.lat!=null){o.lat=p.lat;o.lon=p.lon}else{delete o.lat;delete o.lon}put('items',o);closeDlg();render();undo('已選「'+p.n+'」',()=>{put('items',old);render()})};
   const draw=()=>{const ul=$('#kl');if(!ul)return;ul.innerHTML=V.map((p,i)=>`<li><div class="row"><button class="grow kp" data-i="${i}"><strong>${esc(p.n)}</strong><span class="sm mute">${[p.sv?'收藏過':'',p.t?esc(tname(p.t,p.k)):'',p.d!=null?km(p.d):'',esc(p.ad||'')].filter(Boolean).join('・')}</span></button>${ext(gmap(p.n,p.ad||c.zh),ic('map')+`<span class="vh">在 Google 地圖看 ${esc(p.n)}</span>`,'gm')}<button class="btn main kp" data-i="${i}">選</button></div></li>`).join('');$$('.kp',ul).forEach(e=>e.onclick=()=>use(V[e.dataset.i]))};
   const near1st=(p,q)=>{const z=pkey(p.n),k=pkey(q);return z===k?0:z.startsWith(k)?1:z.includes(k)?2:3};
-  const list=async()=>{const me=++no,q=simp($('#kq').value.trim());let A;try{A=await places(at.lat,at.lon,q?c.r:b?5:Math.min(c.r,12))}catch{return say('地點資料讀不到，請確認網路，或用上面的 Google 地圖找。',1)}if(me!==no||!$('#kl'))return;
+  const list=async()=>{const me=++no,q=simp($('#kq').value.trim());let A;try{A=await places(at.lat,at.lon,q?c.r:b?5:Math.min(c.r,12))}catch{return say('地點資料讀不到，請確認網路，或用上面的 Google 地圖找。',1)}if(q&&!v.l&&!v.tbd&&x.k!=='h')A=[...A,...await far(q,c,A)];if(me!==no||!$('#kl'))return;
     const txt=p=>simp(p.n+' '+(p.alt||'')+' '+tname(p.t,p.k)),kinds=v.l||v.tbd?'fc':x.k==='h'||v.q==='住宿'?'h':'';let M=withSaved(A,at,q?c.r:12).filter(p=>q?txt(p).includes(q):(!kinds||kinds.includes(p.k))&&(re?re.test(txt(p)):p.k===(x.k==='c'?'c':'f')));
     M.sort((a,b)=>!!b.sv-!!a.sv||(q?near1st(a,q)-near1st(b,q):0)||rank(b,3)-rank(a,3));V=[...(own?[own]:[]),...M.slice(0,15)];draw();
     say(own?'':V.length?(q?`找到 ${M.length} 個${M.length>V.length?'，先看這些':''}：`:`${b?b.n+'附近':c.zh.replace(/[市縣]$/,'')+'市中心附近'}的${v.tbd?'餐廳':x.n.replace(/^吃/,'')}，先看這些：`):q?'沒有收錄這一家。可以按「Google 地圖找」，再把連結貼回來。':'附近沒有收錄，請用「Google 地圖找」，再截圖或貼連結帶入。')};

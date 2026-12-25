@@ -40,7 +40,7 @@ function plan(){
   const P=L.filter(x=>x.lat!=null),h0=stayFrom(t,day),h1=stayOn(t,day),way=[h0,...P,h1].filter(x=>x?.lat!=null);
   const pins=[...(h0?.lat!=null?[{...h0,lab:'住',w:'出發'}]:[]),...P.map((x,i)=>({...x,lab:i+1,w:x.t1})),...(h1?.lat!=null&&h1.id!==h0?.id?[{...h1,lab:'住',w:'今晚'}]:[])];
   const mapOnly=pv==='map'&&!WIDE.matches&&L.length,G=gapsOf(L,c,now);
-  $('#view').innerHTML=`<div class="top pad"><div class="row">${backBtn()}<h1 class="grow one">${esc(t.name)}</h1><button class="btn icon" data-a="share" aria-label="分享這趟行程">${ic('share')}</button></div>${daysBar(t)}</div>
+  $('#view').innerHTML=`<div class="top pad"><div class="row">${backBtn()}<div class="grow ttl"><h1 class="one pn">${esc(t.name)}</h1><button class="dts" data-a="editdates">${spanOf(t)}<span class="lnk">改日期</span></button></div><button class="btn icon" data-a="share" aria-label="分享這趟行程">${ic('share')}</button></div>${daysBar(t)}</div>
 <div class="pad dayhd"><button class="cityb" data-a="daycity" aria-label="第 ${day+1} 天在${esc(c.zh)}，換城市"><span class="lnk">${ic('near')}${esc(c.zh)}</span><span class="mute one" id="wx"></span></button>${L.length?`${segBtn(pv,'pv')}<button class="btn icon" data-a="daymenu" aria-label="這一天的更多功能">${ic('more')}</button>`:''}</div>
 <div class="pad split"><div ${mapOnly?'hidden':''}>${notices(t,c)}${L.length?`${fixBar(L)}<ol class="tl">${timeline(t,L,c,G,now)}</ol><div class="two addrow"><button class="btn main" data-a="add">${ic('plus')}加一站</button>${smartBtn('')}</div>${L.length<4?moreIdeas(t,c):''}`:blankDay(t,c)}</div>
 <div class="side" ${mapOnly||WIDE.matches?'':'hidden'}><div id="map" aria-label="當天地圖"></div><p class="mute sm" id="mapn" style="margin-top:6px"></p>${mapOnly?`<ol class="ml">${pins.map(x=>`<li><button data-a="item" data-id="${esc(x.id)}"><span class="pin">${x.lab}</span><b class="num">${esc(x.w)}</b><span class="grow one">${esc(x.n)}</span></button></li>`).join('')}</ol>${L.length>P.length?`<p class="mute sm">還有 ${L.length-P.length} 站沒有地點，所以沒畫在地圖上。</p>`:''}`:''}${way.length>1?ext(gday(way),ic('map')+'用 Google 地圖開整天路線','btn full'):''}</div></div>`;
@@ -93,7 +93,7 @@ const ideas=(t,c)=>{const used=new Set(live(t.items).map(x=>x.n));return[...save
 let ideaL=[];
 function blankDay(t,c){ideaL=ideas(t,c).slice(0,8);const from=stayFrom(t,day);
   return`${from?`<p class="edge">${ic('bed')}<span class="one">從 ${esc(from.n)} 出發</span></p>`:''}<section class="blank"><h2>第 ${day+1} 天還沒排</h2><p class="mute">選想去的地方，時間和順路幫你排好，之後都能改。</p><button class="btn main full" data-a="auto">${ic('spark')}幫我排這一天</button><div class="two"><button class="btn" data-a="add">${ic('plus')}自己加一站</button>${smartBtn('')}</div></section>
-${ideaL.length?`<section class="sec"><div class="row"><h2 class="grow">${esc(c.zh.replace(/[市縣]$/,''))}熱門景點</h2><button class="lnk" data-a="explore">看更多</button></div><ul class="pk">${ideaL.map((p,i)=>`<li><button class="grow" data-idea="${i}"><strong>${esc(p.n)}</strong><span class="sm mute">${p.sv?'收藏過・':''}${esc(tname(p.t,p.k)||'')}・約 ${dur(stayMin(p))}</span></button><button class="btn icon" data-quick="${i}" aria-label="把${esc(p.n)}加進第 ${day+1} 天">${ic('plus')}</button></li>`).join('')}</ul></section>`:`<div class="acts"><button class="btn" data-a="explore">找附近景點和餐廳</button></div>`}`+(h=>h?`<ol class="tl solo">${h}</ol>`:'')(nightRow(t))}
+${ideaL.length?`<section class="sec"><div class="row"><h2 class="grow pn">${esc(c.zh.replace(/[市縣]$/,''))}熱門景點</h2><button class="lnk" data-a="explore">看更多</button></div><ul class="pk">${ideaL.map((p,i)=>`<li><button class="grow" data-idea="${i}"><strong>${esc(p.n)}</strong><span class="sm mute">${p.sv?'收藏過・':''}${esc(tname(p.t,p.k)||'')}・約 ${dur(stayMin(p))}</span></button><button class="btn icon" data-quick="${i}" aria-label="把${esc(p.n)}加進第 ${day+1} 天">${ic('plus')}</button></li>`).join('')}</ul></section>`:`<div class="acts"><button class="btn" data-a="explore">找附近景點和餐廳</button></div>`}`+(h=>h?`<ol class="tl solo">${h}</ol>`:'')(nightRow(t))}
 function moreIdeas(t,c){ideaL=ideas(t,c).slice(0,10);return ideaL.length?`<section class="sec"><h2>還可以加</h2><div class="sg wide">${ideaL.map((p,i)=>chip(p,i).replace('data-i=','data-idea=')).join('')}</div></section>`:''}
 
 /* ── 加進行程 ── */
@@ -103,11 +103,11 @@ function fromPlace(p,g){const L=visits(T(),day),last=L.at(-1),len=stayMin(p);let
   if(!g&&isNight(p))s=Math.max(s,1080);s=Math.min(up5(s),1410);
   return{n:p.n,k:p.k,...(p.lat!=null?{lat:p.lat,lon:p.lon}:{}),ad:p.ad||'',ph:p.ph||'',web:p.web||'',day,t1:hm(s),t2:hm(g?Math.max(s+30,Math.min(g.b,s+len)):s+len)}}
 function fromBlank(){const L=visits(T(),day),last=L.at(-1),a=last?Math.min(1320,up5(endOf(last)+30)):600;return{day,t1:hm(a),t2:hm(a+60)}}
-function quickAdd(p,g,stay){const o={...fromPlace(p,g),id:uid(),...(p.note?{note:p.note}:{})};flash=stay?null:o.id;putAll([o]);if(stay&&g&&near.slot&&p.k!=='h'){const e=up5(endOf(o));near.slot=g.b-e>=45?{...g,a:e,at:p.lat!=null?p:g.at}:null}if(stay){if(tab==='near')fill()}else go('plan');
+function quickAdd(p,g,stay){const o={...fromPlace(p,g),id:sid(T().items),...(p.note?{note:p.note}:{})};flash=stay?null:o.id;putAll([o]);if(stay&&g&&near.slot&&p.k!=='h'){const e=up5(endOf(o));near.slot=g.b-e>=45?{...g,a:e,at:p.lat!=null?p:g.at}:null}if(stay){if(tab==='near')fill()}else go('plan');
   undo(nightsOf(o)?`已加到第 ${o.day+1} 天晚上`:`已加入第 ${o.day+1} 天 ${o.t1}`,()=>{putAll([{id:o.id,del:1}]);stay?tab==='near'&&fill():render()})}
 /* 一個地點的介紹：加入、收藏、訂位、Google 地圖 */
 function placeDlg(p,g){const t=T(),a=p.k==='a',D=t&&!hub;const sv=!!isSaved(p);
-  openDlg(`<div class="in"><div class="hd"><h2 class="grow">${esc(p.n)}</h2>${X}</div><p class="sm"><span class="tag">${esc(tname(p.t,p.k)||'')}</span>${p.star?'<span class="tag ok">精選</span>':''}<span class="mute">${[p.d!=null?km(p.d):'',esc(p.ad||'')].filter(Boolean).join('・')}</span></p>
+  openDlg(`<div class="in"><div class="hd"><h2 class="grow pn">${esc(p.n)}</h2>${X}</div><p class="sm"><span class="tag">${esc(tname(p.t,p.k)||'')}</span>${p.star?'<span class="tag ok">精選</span>':''}<span class="mute">${[p.d!=null?km(p.d):'',esc(p.ad||'')].filter(Boolean).join('・')}</span></p>
 ${D?`<div class="padd">${t.days>1&&!g?`<select id="pd" aria-label="加到哪一天">${Array.from({length:t.days},(_,i)=>`<option value="${i}" ${i===day?'selected':''}>第 ${i+1} 天 ${md(dayDate(t,i))}</option>`).join('')}</select>`:''}<button class="btn main grow" id="pa">${ic('plus')}${g?`加到 ${hm(g.a)} 的空檔`:'加入行程'}</button></div>`:''}
 <div class="qk">${ext(gmap(p.n,p.ad||cityOf(t||{city:p.city},day).zh),ic('map')+'Google 地圖')}<button class="btn" id="ps" aria-pressed="${sv}">${ic('star')}<span>${sv?'已收藏':'收藏'}</span></button>${p.ph?ext('tel:'+p.ph.replace(/[^\d+]/g,''),ic('phone')+'打電話'):''}</div>${xHtml(p.x)}
 <h3 style="margin-top:18px">${a?'門票':'訂位'}</h3><div class="links">${/^https?:/.test(p.x?.r||'')?ext(p.x.r,'線上預訂','btn main'):''}${/^https?:/.test(p.web||'')?ext(p.web,'店家網站'):''}${ext(gsearch(p.n+' '+(p.ad||'').slice(0,12)+(a?' 門票 預訂':' 訂位')),a?'搜尋門票':'搜尋線上訂位')}</div><p class="mute sm" style="margin-top:12px">評價和營業時間請看 Google 地圖。電話和網站來自開放資料，出發前再確認一次。</p></div>`);
@@ -118,7 +118,7 @@ ${D?`<div class="padd">${t.days>1&&!g?`<select id="pd" aria-label="加到哪一�
 const BK=[['','不用訂'],['need','還沒訂'],['done','已訂好']];
 function stopDlg(id){const t=T(),x=t.items.find(i=>i.id===id);if(!x||x.del)return;
   const v=look(x),c=cityOf(t,x.day),nt=nightsOf(x),L=nt?[x]:visits(t,x.day),i=L.findIndex(y=>y.id===id),rest=L.length-i-1,d=dayDate(t,x.day),where=x.ad||(x.k==='t'?'':c.zh),to=v.to,ask=v.pick||v.q;
-  openDlg(`<div class="in"><div class="hd">${icoOf(v)}<h2 class="grow">${esc(x.n)}</h2>${X}</div>
+  openDlg(`<div class="in"><div class="hd">${icoOf(v)}<h2 class="grow pn">${esc(x.n)}</h2>${X}</div>
 <p class="sdt">第 ${x.day+1} 天 ${md(d)}（${WK[d.getDay()]}）　<b class="num">${esc(x.t1)}</b>${nt?` 入住　住 ${nt} 晚`:till(x)}</p>${x.ad?`<p class="mute sm">${esc(x.ad)}</p>`:''}
 ${ask?`<p class="hotx" style="margin-top:8px">${subOf(x,v)}</p><div class="acts">${goBtns(x,c,before(L,i))}</div>`:`<div class="qk">${to?ext(dirTo(to,where),ic('nav')+'怎麼去')+ext(gmap(to,where),ic('map')+'Google 地圖'):v.i==='home'?'':ext(gmap(x.n,c.zh),ic('map')+'Google 地圖')}${x.lat!=null?`<button class="btn" data-a="nearitem" data-nk="${v.l?'a':'f'}" data-id="${esc(x.id)}">${ic(v.l?'cam':'food')}附近${v.l?'玩':'吃'}</button>`:''}<button class="btn" id="se">${ic('edit')}編輯</button></div>`}
 ${x.meet?`<p class="kv"><b>集合</b>${esc(x.meet)}</p>`:''}${x.note?`<p class="kv"><b>備註</b>${linkify(x.note)}</p>`:''}
@@ -164,14 +164,18 @@ function editItem(x){const t=T(),n={day,t1:'10:00',t2:'11:00',k:'a',n:'',...x},L
   const look1=async()=>{if(!$('#en'))return;const me=++no,raw=$('#en').value.trim(),v=simp(raw),c=cityOf(t,+$('#ed').value);say('');
     if(/https?:\/\//.test(raw)){show([]);say('正在讀連結…');try{await Promise.all(['smart.js','saved.js','maplink.js'].map(lib));const r=await readLink(raw.match(/https?:\/\/\S+/)[0]),G=r.map||{full:(await toTrad(r.text||'')).split('\n')[0].slice(0,40)};if(me!==no||!$('#en'))return;if(!G.full&&!G.ad&&G.lat==null)throw 0;const{p}=await linkPlace(G,c);if(me!==no||!$('#en'))return;use({...p,k:p.sure?p.k:n.k});say('讀到「'+p.n+'」'+(p.ad?'，'+p.ad:''))}catch{if(me===no)say('這個連結讀不到店名，請直接打店名。',1)}return}
     if(v.length<2||loc?.n===raw)return show([]);let A=[];try{A=await places(c.lat,c.lon,c.r)}catch{}if(me!==no||!$('#en'))return;
-    const hk=$('#ek').value==='h',hit=p=>{const s=simp(p.n);return rank(p,c.r)+(s===v?60:s.startsWith(v)?20:0)-p.n.length*2},R=A.filter(p=>simp(p.n+' '+p.alt).includes(v)&&(!hk||p.k==='h')).sort((a,b)=>hit(b)-hit(a)),E=R.filter(p=>simp(p.n)===v);only=E.length===1?E[0]:null;show(R.slice(0,5))};
+    const hk=$('#ek').value==='h',hit=p=>{const s=simp(p.n);return rank(p,c.r)+(s===v?60:s.startsWith(v)?20:0)-p.n.length*2},R=A.filter(p=>simp(p.n+' '+p.alt).includes(v)&&(!hk||p.k==='h')).sort((a,b)=>hit(b)-hit(a)),E=R.filter(p=>simp(p.n)===v);only=E.length===1?E[0]:null;
+    // 打「九份」時，九份老街要排在店名有九份的芋圓店前面
+    const near5=R.slice(0,5),P=hk||E.length||near5.some(p=>p.star)?[]:farPicks(v,c).filter(p=>!near5.some(s=>s.n===p.n)).slice(0,2),L=[...P,...near5];show(L.slice(0,5));
+    // 範圍內沒有一樣的名字，再找全台的
+    if((R.length<5||!E.length)&&!hk){const l0=loc,F=await far(v,c,L);if(me!==no||!$('#en')||loc!==l0||!F.length)return;const X=F.filter(p=>simp(p.n)===v&&(p.star||(p.ad||'').startsWith(c.zh.slice(0,2))));if(!E.length&&X.length===1)only=X[0];show([...F.filter(p=>p.hit>2),...L,...F.filter(p=>p.hit<3)].slice(0,6))}};
   $('#en').oninput=()=>{clearTimeout(q);q=setTimeout(look1,300)};
   $('#ef').onsubmit=e=>{e.preventDefault();const k=$('#ek').value,h=k==='h',a=$('#e1').value,b=h?hm(mins(a)+30):$('#e2').value,nm=$('#en').value.trim();if(!nm)return;if(/https?:\/\//.test(nm))return say('連結還沒讀好，請等一下，或直接打店名。',1);if(badEnd(mins(a),mins(b),k)){$('#el').style.color='var(--hot)';$('#el').textContent='結束時間要晚於開始時間';return $('#e2').focus()}
     // 打的名字剛好就是附近唯一的那一家，直接帶入位置
     if(!loc&&!n.id&&only&&k!=='t'&&simp(only.n)===simp(nm))loc={...only,n:nm};
     // 改了名字又沒重選地點，就不沿用舊座標
     const keep=loc&&(loc.n===nm||n.id&&n.n===nm)?{...(loc.lat!=null?{lat:loc.lat,lon:loc.lon}:{}),ad:loc.ad||'',ph:loc.ph||'',web:loc.web||''}:{};
-    const o={id:n.id||uid(),n:nm,day:+$('#ed').value,k,t1:a,t2:b,bk:$('#eb').value,meet:$('#em').value.trim(),note:$('#eo').value.trim(),...keep,...(h?{nights:Math.max(1,+$('#eo2').value-+$('#ed').value)}:{}),...(n.alts&&n.n===nm?{alts:n.alts}:{})};
+    const o={id:n.id||sid(T().items),n:nm,day:+$('#ed').value,k,t1:a,t2:b,bk:$('#eb').value,meet:$('#em').value.trim(),note:$('#eo').value.trim(),...keep,...(h?{nights:Math.max(1,+$('#eo2').value-+$('#ed').value)}:{}),...(n.alts&&n.n===nm?{alts:n.alts}:{})};
     putAll([o]);day=o.day;flash=o.id;closeDlg();go('plan')}}
 
 /* ── 這一天的更多功能 ── */
@@ -222,7 +226,7 @@ function autoDlg(){const t=T(),c=cityOf(t,day),L=visits(t,day),last=L.at(-1),fro
   const make=()=>schedule([...S],{start:t0,from,meals:$('#am').checked,has}),sum=()=>{const O=make(),b=$('#ag');b.disabled=!S.size;const e=O.at(-1);$('#as').textContent=S.size?`${O[0].t1} 到 ${e.t2}，${O.filter(x=>x.lat!=null).length} 個地方${(m=>m?`，留 ${m} 餐`:'')(O.filter(x=>x.lat==null).length)}`:'先選想去的地方';$('#as').style.color=e&&endOf(e)>1350?'var(--hot)':'';if(e&&endOf(e)>1350)$('#as').textContent+='，有點滿'};
   openDlg(`<div class="in"><div class="hd"><h2>第 ${day+1} 天想去哪裡？</h2>${X}</div><p class="mute sm" style="margin-top:4px">先幫你勾了離得近的幾個，不喜歡就換掉。</p><ul class="al" id="al"></ul><div class="two" style="align-items:end"><label class="f">幾點開始<select id="at0">${Array.from({length:Math.max(1,Math.ceil((1200-start)/30))},(_,i)=>start+i*30).concat(last?[]:[480,510,540,570]).sort((a,b)=>a-b).map(m=>`<option value="${m}" ${m===start?'selected':''}>${hm(m)}</option>`).join('')}</select></label><label class="ck"><input type="checkbox" id="am" checked>留時間吃飯</label></div><div class="stick"><p class="sm" id="as" role="status"></p><button class="btn main full" id="ag">排進第 ${day+1} 天</button></div></div>`);
   seed();draw();$('#am').onchange=sum;$('#at0').onchange=e=>{t0=+e.target.value;sum()};
-  $('#ag').onclick=()=>{const O=make().map(x=>({...x,id:uid(),day}));closeDlg();if(!O.length)return;flash=O[0].id;change(O,`已排好 ${O.length} 站`)};
+  $('#ag').onclick=()=>{const O=make().map(x=>({...x,id:sid(T().items),day}));closeDlg();if(!O.length)return;flash=O[0].id;change(O,`已排好 ${O.length} 站`)};
   /* 精選不夠多的城市，用附近分數高的景點補 */
   if(A.length<8)places(c.lat,c.lon,Math.min(c.r,18)).then(B=>{if(!$('#al'))return;const have=new Set([...A.map(p=>p.n),...live(t.items).map(x=>x.n)]),empty=!A.length;A=[...A,...B.filter(p=>p.k==='a'&&!have.has(p.n)).sort((a,b)=>rank(b,8)-rank(a,8)).slice(0,14-A.length)];if(empty)seed();draw()}).catch(()=>{})}
 

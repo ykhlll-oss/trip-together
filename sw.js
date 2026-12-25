@@ -1,5 +1,5 @@
 // 離線可用：程式先抓新版、斷網時用存檔；看過的地點資料會留在手機
-const V='jtz-5',DATA='jtz-data-2026-12-25',OCR='jtz-ocr-1',SHELL=['./','index.html','style.css','app.js','extra.js','smart.js','parse.js','lib/leaflet.js','lib/leaflet.css','data/index.json','manifest.webmanifest','icons/icon-192.png'];
+const V='jtz-6',DATA='jtz-data-2026-12-25',OCR='jtz-ocr-1',SHELL=['./','index.html','style.css','app.js','extra.js','smart.js','parse.js','lib/leaflet.js','lib/leaflet.css','data/index.json','manifest.webmanifest','icons/icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('jtz-')&&x!==V&&x!==DATA&&x!==OCR).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;

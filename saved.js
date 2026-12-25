@@ -7,16 +7,14 @@ function saveDlg(init){if(init!=null)saveText=init;
   openDlg(`<div class="in"><div class="hd"><h2>加收藏</h2>${X}</div>
 <div class="two smart" style="margin-top:14px"><button type="button" class="btn big2" id="sp">${ic('share')}<span>貼上連結</span></button>${WEB?`<label class="btn big2" id="sl">${ic('pic')}<span>選截圖</span><input type="file" id="si" accept="image/*" multiple class="vh"></label>`:''}</div>
 <p class="sm" id="st" role="status" style="margin-top:10px;min-height:22px"></p>
-<label class="f" style="margin-top:4px">連結、貼文內容或店名<textarea id="sx" rows="5" placeholder="貼上 IG、脆、YouTube 連結，或直接打店名和城市">${esc(saveText)}</textarea></label>
+${BOX('連結、貼文內容或店名，可以直接改','貼上 IG、脆、YouTube 連結，或直接打店名和城市',saveText)}
 <button class="btn main full" id="sg" style="margin-top:14px">找出地點</button>
-<p class="mute sm" style="margin-top:12px">在 IG、脆或 YouTube 按「分享」再按「複製連結」，回來按「貼上連結」就好。${WEB?'IG 不讓外面讀貼文內容，脆的連結每天能讀的次數也不多，讀不到時請再選一張截圖或打上店名。讀連結時，網址會傳給 YouTube 或 Microlink 查標題；截圖只在手機上辨識。':''}</p></div>`);
-  const x=$('#sx'),say=(s,hot)=>{const e=$('#st');if(e){e.textContent=s;e.style.color=hot?'var(--hot)':''}};x.oninput=()=>{saveText=x.value};
-  const go=async()=>{saveText=x.value;if(!saveText.trim()){x.focus();return say('先貼上連結、選截圖，或打上店名。',1)}$('#sg').disabled=true;try{await findSpots(say)}finally{if($('#sg'))$('#sg').disabled=false}};
+<p class="mute sm" style="margin-top:12px">在 IG、脆或 YouTube 按「分享」再按「複製連結」，回來按「貼上連結」就好。${WEB?'IG 不讓外面讀貼文內容，脆的連結每天能讀的次數也不多，讀不到時請再選一張截圖或打上店名。讀連結時，網址會傳給 YouTube 或 Microlink 查標題。<br>'+PICNOTE:''}</p></div>`);
+  const x=$('#sx'),sync=textBox(sayer,v=>{saveText=v});
+  const go=async()=>{saveText=x.value;if(!saveText.trim()){x.focus();return sayer('先貼上連結、選截圖，或打上店名。',1)}$('#sg').disabled=true;try{await findSpots(sayer)}finally{if($('#sg'))$('#sg').disabled=false}};
   $('#sg').onclick=go;
-  $('#sp').onclick=async()=>{let t='';try{t=(await navigator.clipboard.readText()).trim()}catch{x.focus();return say('請在文字框長按，選「貼上」。')}if(!t)return say('剪貼簿是空的，先去複製連結。',1);const old=x.value.trim();x.value=saveText=old&&!old.includes(t)?t+'\n'+old:t;go()};
-  if($('#si'))$('#si').onchange=e=>{const F=[...e.target.files];e.target.value='';
-    // smartText 是排行程用的草稿，辨識收藏時不要動到它
-    if(F.length){const keep=smartText;smartText=x.value;readShots(F,x,say,()=>{saveText=x.value;smartText=keep;go()})}};
+  $('#sp').onclick=async()=>{let t='';try{t=(await navigator.clipboard.readText()).trim()}catch{x.focus();return sayer('請在文字框長按，選「貼上」。')}if(!t)return sayer('剪貼簿是空的，先去複製連結。',1);const old=x.value.trim();x.value=old&&!old.includes(t)?t+'\n'+old:t;sync();go()};
+  if($('#si'))$('#si').onchange=e=>{const F=[...e.target.files];e.target.value='';if(F.length)readShots(F,x,sayer,sync,'找出地點')};
   if(init)go()}
 
 /* ── 讀連結 ── */
@@ -44,12 +42,12 @@ async function spotsIn(text,c){if(!c)return[];const A=await loadPlaces(c),Z=pkey
     if(p&&(pin||p.star||p.x)){if(!out.some(o=>o.p.n===p.n))out.push({p,z:p.z[0],i})}else if(pin)out.push({name:s,z:k,i})}
   return out.sort((a,b)=>a.i-b.i).slice(0,15)}
 
-async function findSpots(say){await lib('parse.js');const u=getUrl(saveText);let L={src:'',text:''};if(u){say(`正在讀 ${SRC(u)} 連結…`);L=await readLink(u)}
+async function findSpots(say){await lib('parse.js');const tw=await toTrad(saveText);if(tw!==saveText&&$('#sx'))$('#sx').value=saveText=tw;const u=getUrl(saveText);let L={src:'',text:''};if(u){say(`正在讀 ${SRC(u)} 連結…`);L=await readLink(u)}
   const mine=saveText.replace(u,'').trim(),txt=await toTrad([mine,L.name||L.text].filter(Boolean).join('\n'));if(!$('#sx'))return;
   say('正在找裡面的地點…');const T0=hub?null:T(),cid=guessCity(txt)||cityByPick(txt),c=cid?city(cid):null;
   let S=(await spotsIn(txt,c)).map(h=>h.p?{n:h.p.n,p:h.p}:{n:h.name});
   // 沒有對到收錄的地點，但自己打的很短，就當作店名
-  const typed=(await toTrad(mine)).split('\n').map(s=>s.trim()).filter(Boolean);if(!S.length&&(L.name||typed.length===1&&typed[0].length<=20)){let n=L.name||typed[0];if(c)for(const z of c.zh.split(/[・（）]/)){const k=z.replace(/[市縣]$/,'');if(n.startsWith(k)&&n.length>k.length+1)n=n.slice(n.startsWith(z)?z.length:k.length).trim()}S=[{n}]}
+  const typed=mine.split('\n').map(s=>s.trim()).filter(Boolean);if(!S.length&&(L.name||typed.length===1&&typed[0].length<=20)){let n=L.name||typed[0];if(c)for(const z of c.zh.split(/[・（）]/)){const k=z.replace(/[市縣]$/,'');if(n.startsWith(k)&&n.length>k.length+1)n=n.slice(n.startsWith(z)?z.length:k.length).trim()}S=[{n}]}
   if(!$('#sx'))return;confirmSpots(S,{url:u,src:L.src,title:(L.title||'').split('\n')[0].slice(0,60),city:cid||T0&&cityOf(T0,day).id||'',sure:!!cid,ig:L.src==='IG'&&!mine,why:mine?'':L.lim?'今天免費讀連結的次數用完了。':u&&!L.text&&L.src!=='IG'?`這個 ${L.src} 連結讀不到內容。`:''})}
 
 /* ── 確認 ── */
